@@ -32,7 +32,12 @@ async function assignmentOptions(conn, approver, targetUserId, people) {
   requireStaff(approver);
   const target = requireTarget(people, targetUserId);
   const templateId = await findTemplateId(conn);
-  const projects = await conn.query('SELECT id, number, title, owner_user_id, everyone_access FROM science_projects WHERE archived = 0 ORDER BY id');
+  // An ALL place is never offered: it cannot be shared (services/personal.js).
+  const projects = await conn.query(
+    `SELECT id, number, title, owner_user_id, everyone_access FROM science_projects p
+      WHERE archived = 0 AND NOT EXISTS (SELECT 1 FROM science_personal_projects pp WHERE pp.project_id = p.id)
+      ORDER BY id`
+  );
   const members = await conn.query('SELECT project_id, member_type, member_id, access FROM science_project_members');
   const asPerson = { id: Number(target.id), group_id: target.group_id, roles: [] };
   return {
