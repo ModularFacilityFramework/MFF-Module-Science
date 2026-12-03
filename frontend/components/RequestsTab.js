@@ -8,7 +8,7 @@ import { projectsChanged } from '../lib/projectsChanged';
 import { useSortedRowsSafe, sortHeaders } from '../lib/sorting';
 
 const STATUS_LABELS = { pending: 'Waiting', approved: 'Approved', declined: 'Declined', cancelled: 'Cancelled' };
-const STATUS_COLORS = { pending: '#fd7e14', approved: '#28a745', declined: '#dc3545', cancelled: '#6c757d' };
+const STATUS_COLORS = { pending: 'warn', approved: 'ok', declined: 'bad', cancelled: 'muted' };
 const FILTERS = [['pending', 'Waiting'], ['approved', 'Approved'], ['declined', 'Declined'], ['cancelled', 'Cancelled'], ['all', 'All']];
 const EMPTY_DRAFT = { title: '', description: '', group_id: null, pi_user_id: null };
 const validDraft = (d) => !!d && typeof d === 'object' && typeof d.title === 'string' && typeof d.description === 'string';
@@ -70,7 +70,7 @@ function RequestForm({ coreApi, onSent }) {
   }
 
   return (
-    <div style={{ ...ui.wrapper, padding: '12px', marginBottom: '20px', overflow: 'visible', maxWidth: '720px' }}>
+    <div style={{ ...ui.wrapper, padding: '12px', marginBottom: '16px', overflow: 'visible', maxWidth: '720px' }}>
       <strong style={{ fontSize: '13px' }}>Request a project</strong>
       <label style={ui.label}>Title</label>
       <input style={{ ...ui.input, width: '100%', boxSizing: 'border-box' }} maxLength={255} value={draft.title} onChange={(e) => set('title', e.target.value)} />
@@ -95,7 +95,7 @@ function RequestForm({ coreApi, onSent }) {
       </select>
       {error && <div style={ui.error}>{error}</div>}
       <div style={{ marginTop: '12px' }}>
-        <button style={ui.button('#28a745')} disabled={busy || !draft.title.trim() || !draft.description.trim()} onClick={send}>{busy ? 'Sending...' : 'Send request'}</button>
+        <button style={ui.button()} disabled={busy || !draft.title.trim() || !draft.description.trim()} onClick={send}>{busy ? 'Sending...' : 'Send request'}</button>
       </div>
     </div>
   );
@@ -114,8 +114,8 @@ function MyRequests({ coreApi, rows, onCancel, busy }) {
               <td style={ui.td}>{r.group_label || ''}</td>
               <td style={ui.td}>{r.pi_label || ''}</td>
               <td style={ui.td}>{formatDateTime(coreApi, r.created_at)}</td>
-              <td style={ui.td}>{status(r)}{r.unseen && <span style={ui.chip('#007bff')}>new</span>}<Decision coreApi={coreApi} r={r} /></td>
-              <td style={ui.td}>{r.status === 'pending' && <button style={ui.button('#6c757d')} disabled={busy} onClick={() => onCancel(r)}>Cancel request</button>}</td>
+              <td style={ui.td}>{status(r)}{r.unseen && <span style={ui.chip('info')}>new</span>}<Decision coreApi={coreApi} r={r} /></td>
+              <td style={ui.td}>{r.status === 'pending' && <button style={ui.button('secondary')} disabled={busy} onClick={() => onCancel(r)}>Cancel request</button>}</td>
             </tr>
           ))}
         </tbody>
@@ -155,7 +155,7 @@ function ReviewPanel({ coreApi, onDecided }) {
   }
 
   return (
-    <div style={{ marginBottom: '24px' }}>
+    <div style={{ marginBottom: '16px' }}>
       <div style={ui.toolbar}>
         <strong style={{ fontSize: '13px' }}>Requests to decide</strong>
         <select style={ui.input} value={filter} onChange={(e) => setFilter(e.target.value)}>
@@ -186,8 +186,8 @@ function ReviewPanel({ coreApi, onDecided }) {
                       <div>
                         <input style={{ ...ui.input, minWidth: '180px' }} placeholder="Note to the person (optional)" maxLength={1000} value={notes[r.id] || ''} onChange={(e) => setNotes({ ...notes, [r.id]: e.target.value })} />
                         <div style={{ marginTop: '6px' }}>
-                          <button style={ui.button('#28a745')} disabled={busy} onClick={() => decide(r, 'approve')}>Approve</button>
-                          <button style={{ ...ui.button('#dc3545'), marginLeft: '6px' }} disabled={busy} onClick={() => decide(r, 'decline')}>Decline</button>
+                          <button style={ui.button()} disabled={busy} onClick={() => decide(r, 'approve')}>Approve</button>
+                          <button style={{ ...ui.button('secondary'), marginLeft: '6px' }} disabled={busy} onClick={() => decide(r, 'decline')}>Decline</button>
                         </div>
                       </div>
                     ) : <Decision coreApi={coreApi} r={r} />}

@@ -71,7 +71,7 @@ function ProjectList({ coreApi, onOpen, canCreate, refresh }) {
         <input style={{ ...ui.input, minWidth: '220px' }} placeholder="Search number, title or owner" value={search} onChange={(e) => setSearch(e.target.value)} />
         <label style={ui.meta}><input type="checkbox" checked={archived} onChange={(e) => setArchived(e.target.checked)} /> Show archived</label>
         <span style={{ flex: 1 }} />
-        {canCreate && draft === null && <button style={ui.button('#28a745')} onClick={() => setDraft({ title: '', description: '', shares: [] })}>+ New project</button>}
+        {canCreate && draft === null && <button style={ui.button()} onClick={() => setDraft({ title: '', description: '', shares: [] })}>+ New project</button>}
       </div>
 
       {canCreate && draft !== null && (
@@ -83,8 +83,8 @@ function ProjectList({ coreApi, onOpen, canCreate, refresh }) {
           <textarea style={ui.textarea} rows={3} value={draft.description} onChange={(e) => setDraft({ ...draft, description: e.target.value })} />
           <ShareChooser coreApi={coreApi} ownerId={myId} shares={draft.shares || []} onChange={(shares) => setDraft({ ...draft, shares })} />
           <div style={{ marginTop: '10px' }}>
-            <button style={ui.button('#28a745')} disabled={saving || !draft.title.trim()} onClick={create}>{saving ? 'Creating...' : 'Create'}</button>
-            <button style={{ ...ui.button('#6c757d'), marginLeft: '6px' }} onClick={resetDraft}>Cancel</button>
+            <button style={ui.button()} disabled={saving || !draft.title.trim()} onClick={create}>{saving ? 'Creating...' : 'Create'}</button>
+            <button style={{ ...ui.button('secondary'), marginLeft: '6px' }} onClick={resetDraft}>Cancel</button>
           </div>
         </div>
       )}
@@ -104,7 +104,7 @@ function ProjectList({ coreApi, onOpen, canCreate, refresh }) {
               {table.rows.map((p) => (
                 <tr key={p.id} style={p.archived ? ui.greyedRow : undefined}>
                   <td style={ui.td}>{p.is_personal ? '' : p.number}</td>
-                  <td style={ui.td}><button style={ui.linkButton} onClick={() => onOpen(p.id)}>{p.title}</button>{p.archived && <span style={ui.chip('#999')}>archived</span>}</td>
+                  <td style={ui.td}><button style={ui.linkButton} onClick={() => onOpen(p.id)}>{p.title}</button>{p.archived && <span style={ui.chip('muted')}>archived</span>}</td>
                   <td style={ui.td}>{p.owner_label}</td>
                   <td style={ui.td}>{p.item_count}</td>
                   <td style={ui.td}>{formatDateTime(coreApi, p.updated_at)}</td>

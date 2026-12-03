@@ -29,13 +29,13 @@ function DeletePanel({ coreApi, project, onDeleted }) {
 
   const matches = typed.trim().toUpperCase() === String(project.number || '').toUpperCase();
   return (
-    <div style={{ marginTop: '28px', borderTop: '1px solid #eee', paddingTop: '12px' }}>
+    <div style={{ ...ui.separator, marginTop: '16px', paddingTop: '10px' }}>
       {error && <div style={ui.error}>{error}</div>}
       {preview === null ? (
-        <button style={ui.button('#dc3545')} disabled={busy} onClick={open}>Delete project...</button>
+        <button style={ui.button('danger')} disabled={busy} onClick={open}>Delete project...</button>
       ) : (
-        <div style={{ ...ui.wrapper, padding: '12px', borderColor: '#dc3545' }}>
-          <strong style={{ fontSize: '13px', color: '#dc3545' }}>Delete {preview.number} &middot; {preview.title} for good</strong>
+        <div style={ui.dangerBox}>
+          <strong style={ui.dangerText}>Delete {preview.number} &middot; {preview.title} for good</strong>
           <p style={{ fontSize: '13px', margin: '8px 0 4px' }}>This removes, and cannot be undone:</p>
           <ul style={{ fontSize: '13px', margin: '0 0 8px 18px', padding: 0 }}>
             <li>the project itself, so nobody can open or choose it any more, in Science or any other module;</li>
@@ -50,8 +50,8 @@ function DeletePanel({ coreApi, project, onDeleted }) {
           <label style={ui.label}>Type the project number ({preview.number}) to confirm</label>
           <input style={ui.input} value={typed} onChange={(e) => setTyped(e.target.value)} placeholder={preview.number} />
           <div style={{ marginTop: '10px' }}>
-            <button style={ui.button('#dc3545')} disabled={busy || !matches} onClick={remove}>{busy ? 'Deleting...' : 'Delete for good'}</button>
-            <button style={{ ...ui.button('#6c757d'), marginLeft: '6px' }} disabled={busy} onClick={() => setPreview(null)}>Cancel</button>
+            <button style={ui.button('danger')} disabled={busy || !matches} onClick={remove}>{busy ? 'Deleting...' : 'Delete for good'}</button>
+            <button style={{ ...ui.button('secondary'), marginLeft: '6px' }} disabled={busy} onClick={() => setPreview(null)}>Cancel</button>
           </div>
         </div>
       )}

@@ -52,8 +52,8 @@ function ProjectMaterialsPanel({ coreApi, project, reload }) {
                   <td style={ui.td}>{m.name}</td>
                   <td style={ui.td}>{m.uniprot_id || ''}</td>
                   <td style={ui.td}>{m.owner_label}</td>
-                  <td style={ui.td}><span style={ui.chip(m.visibility === 'public' ? '#17a2b8' : '#6c757d')}>{m.visibility}</span></td>
-                  {project.can_write && <td style={ui.td}><button style={ui.button('#dc3545')} disabled={busy} onClick={() => run(api.delete(`/science/projects/${project.id}/materials/${m.id}`))}>Remove</button></td>}
+                  <td style={ui.td}><span style={ui.chip(m.visibility === 'public' ? 'info' : 'muted')}>{m.visibility}</span></td>
+                  {project.can_write && <td style={ui.td}><button style={ui.button('danger')} disabled={busy} onClick={() => run(api.delete(`/science/projects/${project.id}/materials/${m.id}`))}>Remove</button></td>}
                 </tr>
               ))}
             </tbody>
@@ -66,7 +66,7 @@ function ProjectMaterialsPanel({ coreApi, project, reload }) {
             <option value="">{candidates.length ? 'Add an existing record...' : 'No other records available - create one in the Materials tab'}</option>
             {candidates.map((m) => <option key={m.id} value={m.id}>{KIND_LABELS[m.kind]}: {m.name} ({m.owner_label}, {m.visibility})</option>)}
           </select>
-          <button style={ui.button('#28a745')} disabled={busy || !pick} onClick={() => run(api.post(`/science/projects/${project.id}/materials`, { material_id: Number(pick) }).then(() => setPick('')))}>Add to project</button>
+          <button style={ui.button()} disabled={busy || !pick} onClick={() => run(api.post(`/science/projects/${project.id}/materials`, { material_id: Number(pick) }).then(() => setPick('')))}>Add to project</button>
         </div>
       )}
     </div>

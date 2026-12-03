@@ -46,7 +46,7 @@ function Notices({ info, isApprover, waitingForApprover, open }) {
   }
   return lines.map(([key, text, button]) => (
     <div key={key} style={{ ...ui.hint, display: 'block' }}>
-      {text} <button style={{ ...ui.button('#007bff'), marginLeft: '8px' }} onClick={open}>{button}</button>
+      {text} <button style={{ ...ui.button(), marginLeft: '8px' }} onClick={open}>{button}</button>
     </div>
   ));
 }
@@ -72,7 +72,7 @@ function Dashboard({ coreApi }) {
       <div style={ui.tabBar}>
         {TABS.map((tab) => (
           <div key={tab.key} style={ui.tab(tab.key === current.key)} onClick={() => setActiveTab(tab.key)}>
-            {tab.label}{tab.key === 'requests' && isApprover && waitingForApprover > 0 && <span style={ui.chip('#fd7e14')}>{waitingForApprover}</span>}
+            {tab.label}{tab.key === 'requests' && isApprover && waitingForApprover > 0 && <span style={ui.chip('warn')}>{waitingForApprover}</span>}
           </div>
         ))}
       </div>

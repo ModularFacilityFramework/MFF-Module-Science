@@ -68,7 +68,7 @@ function ShareChooser({ coreApi, ownerId, shares, onChange }) {
                       <option value="write">Write (can run jobs)</option>
                     </select>
                   </td>
-                  <td style={ui.td}><button style={ui.button('#dc3545')} onClick={() => remove(s)}>Remove</button></td>
+                  <td style={ui.td}><button style={ui.button('danger')} onClick={() => remove(s)}>Remove</button></td>
                 </tr>
               ))}
             </tbody>
@@ -89,7 +89,7 @@ function ShareChooser({ coreApi, ownerId, shares, onChange }) {
           <option value="read">Read</option>
           <option value="write">Write (can run jobs)</option>
         </select>
-        <button style={ui.button('#007bff')} disabled={!pick} onClick={add}>Add</button>
+        <button style={ui.button()} disabled={!pick} onClick={add}>Add</button>
       </div>
     </div>
   );

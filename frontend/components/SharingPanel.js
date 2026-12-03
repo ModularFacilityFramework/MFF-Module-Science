@@ -92,7 +92,7 @@ function SharingPanel({ coreApi, project, reload }) {
       {error && <div style={ui.error}>{error}</div>}
       {!project.can_manage && <div style={ui.hint}>Only the owner, administrators and developers can change who this project is shared with.</div>}
       {project.is_personal && <div style={ui.hint}>This is an ALL place: it is for its owner only and cannot be shared or handed over.</div>}
-      <p style={{ fontSize: '13px', color: '#666' }}>
+      <p style={{ ...ui.mutedText, marginTop: 0 }}>
         Owner: <strong>{project.owner.label}</strong>. Administrators and developers can always see and manage every project. Access adds up: if someone is shared directly and through a group, the higher level applies.{project.can_manage && ' Every change here applies at once and is recorded on the History tab.'}
       </p>
 
@@ -115,7 +115,7 @@ function SharingPanel({ coreApi, project, reload }) {
                       </select>
                     ) : <span style={ui.chip(ACCESS_COLORS[m.access])}>{ACCESS_LABELS[m.access]}</span>}
                   </td>
-                  {project.can_manage && <td style={ui.td}><button style={ui.button('#dc3545')} disabled={busy} onClick={() => remove(m)}>Remove</button></td>}
+                  {project.can_manage && <td style={ui.td}><button style={ui.button('danger')} disabled={busy} onClick={() => remove(m)}>Remove</button></td>}
                 </tr>
               ))}
             </tbody>
@@ -124,7 +124,7 @@ function SharingPanel({ coreApi, project, reload }) {
       )}
 
       {project.can_manage && !project.is_personal && (
-        <div style={{ marginTop: '20px' }}>
+        <div style={{ marginTop: '16px' }}>
           <strong style={{ fontSize: '13px' }}>Share with</strong>
           <div style={{ ...ui.toolbar, marginTop: '8px' }}>
             <select style={ui.input} value={type} onChange={(e) => { setType(e.target.value); setPick(''); }}>
@@ -143,17 +143,17 @@ function SharingPanel({ coreApi, project, reload }) {
               <option value="read">Read</option>
               <option value="write">Write (can run jobs)</option>
             </select>
-            <button style={ui.button('#28a745')} disabled={busy || (!everyone && !pick)} onClick={add}>Add</button>
+            <button style={ui.button()} disabled={busy || (!everyone && !pick)} onClick={add}>Add</button>
           </div>
 
-          <div style={{ marginTop: '24px' }}>
+          <div style={{ marginTop: '16px' }}>
             <strong style={{ fontSize: '13px' }}>Hand the project over</strong>
             <div style={{ ...ui.toolbar, marginTop: '8px' }}>
               <select style={{ ...ui.input, minWidth: '240px' }} value={newOwner} onChange={(e) => setNewOwner(e.target.value)}>
                 <option value="">New owner...</option>
                 {targets.users.filter((u) => u.id !== project.owner.id).map((u) => <option key={u.id} value={u.id}>{u.label}</option>)}
               </select>
-              <button style={ui.button('#dc3545')} disabled={busy || !newOwner} onClick={handOver}>Hand over</button>
+              <button style={ui.button('secondary')} disabled={busy || !newOwner} onClick={handOver}>Hand over</button>
             </div>
           </div>
         </div>

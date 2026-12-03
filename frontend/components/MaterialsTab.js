@@ -61,8 +61,8 @@ function MaterialForm({ form, setForm, onSave, onCancel, saving }) {
         <option value="public">Public - others can find it and use it in their projects</option>
       </select>
       <div style={{ marginTop: '10px' }}>
-        <button style={ui.button('#28a745')} disabled={saving || !form.name.trim()} onClick={onSave}>{saving ? 'Saving...' : 'Save'}</button>
-        <button style={{ ...ui.button('#6c757d'), marginLeft: '6px' }} onClick={onCancel}>Cancel</button>
+        <button style={ui.button()} disabled={saving || !form.name.trim()} onClick={onSave}>{saving ? 'Saving...' : 'Save'}</button>
+        <button style={{ ...ui.button('secondary'), marginLeft: '6px' }} onClick={onCancel}>Cancel</button>
       </div>
     </div>
   );
@@ -133,7 +133,7 @@ function MaterialsTab({ coreApi }) {
         </select>
         <input style={{ ...ui.input, minWidth: '220px' }} placeholder="Search name, UniProt or owner" value={search} onChange={(e) => setSearch(e.target.value)} />
         <span style={{ flex: 1 }} />
-        {form === null && <button style={ui.button('#28a745')} onClick={() => setForm({ ...EMPTY, kind: kind === 'all' ? 'protein' : kind })}>+ New record</button>}
+        {form === null && <button style={ui.button()} onClick={() => setForm({ ...EMPTY, kind: kind === 'all' ? 'protein' : kind })}>+ New record</button>}
       </div>
 
       {form !== null && <MaterialForm form={form} setForm={setForm} onSave={save} onCancel={resetForm} saving={saving} />}
@@ -154,11 +154,11 @@ function MaterialsTab({ coreApi }) {
                   <td style={ui.td}>{m.name}</td>
                   <td style={ui.td}>{m.uniprot_id || ''}</td>
                   <td style={ui.td}>{m.owner_label}</td>
-                  <td style={ui.td}><span style={ui.chip(m.visibility === 'public' ? '#17a2b8' : '#6c757d')}>{m.visibility}</span></td>
+                  <td style={ui.td}><span style={ui.chip(m.visibility === 'public' ? 'info' : 'muted')}>{m.visibility}</span></td>
                   <td style={ui.td}>{m.project_count}</td>
                   <td style={ui.td}>
                     {canChange(m) && <button style={ui.button()} onClick={() => edit(m)}>Edit</button>}
-                    {canChange(m) && <button style={{ ...ui.button('#dc3545'), marginLeft: '6px' }} onClick={() => remove(m)}>Delete</button>}
+                    {canChange(m) && <button style={{ ...ui.button('danger'), marginLeft: '6px' }} onClick={() => remove(m)}>Delete</button>}
                   </td>
                 </tr>
               ))}

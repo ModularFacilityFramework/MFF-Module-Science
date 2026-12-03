@@ -103,16 +103,16 @@ function OverviewPanel({ coreApi, project, reload, onDeleted }) {
       {error && <div style={ui.error}>{error}</div>}
       {draft === null ? (
         <div>
-          <h3 style={{ margin: '0 0 8px' }}>{project.title}</h3>
-          <div style={{ whiteSpace: 'pre-wrap', fontSize: '13px', marginBottom: '12px' }}>{project.description || <span style={{ color: '#999', fontStyle: 'italic' }}>No description.</span>}</div>
+          <div style={{ ...ui.title, margin: '0 0 6px' }}>{project.title}</div>
+          <div style={{ ...ui.text, whiteSpace: 'pre-wrap', marginBottom: '10px' }}>{project.description || <span style={{ ...ui.mutedText, fontStyle: 'italic' }}>No description.</span>}</div>
           {project.can_manage && <button style={ui.button()} onClick={() => setDraft({ title: project.title, description: project.description || '' })}>Edit</button>}
           {project.can_manage && !project.is_personal && (
-            <button style={{ ...ui.button(project.archived ? '#28a745' : '#6c757d'), marginLeft: '6px' }} disabled={saving} onClick={() => save({ archived: !project.archived })}>
+            <button style={{ ...ui.button('secondary'), marginLeft: '6px' }} disabled={saving} onClick={() => save({ archived: !project.archived })}>
               {project.archived ? 'Restore from archive' : 'Archive'}
             </button>
           )}
           {project.can_mark_personal && (
-            <button style={{ ...ui.button('#6f42c1'), marginLeft: '6px' }} disabled={saving} onClick={markAll}>Make this my ALL place</button>
+            <button style={{ ...ui.button('secondary'), marginLeft: '6px' }} disabled={saving} onClick={markAll}>Make this my ALL place</button>
           )}
           {project.is_personal && <div style={{ ...ui.hint, display: 'block', marginTop: '10px' }}>This is an ALL place: it is for its owner only, and cannot be shared, handed over, archived or deleted.</div>}
         </div>
@@ -123,12 +123,12 @@ function OverviewPanel({ coreApi, project, reload, onDeleted }) {
           <label style={ui.label}>Description</label>
           <textarea style={ui.textarea} rows={5} value={draft.description} onChange={(e) => setDraft({ ...draft, description: e.target.value })} />
           <div style={{ marginTop: '10px' }}>
-            <button style={ui.button('#28a745')} disabled={saving || !draft.title.trim()} onClick={() => save({ title: draft.title, description: draft.description }, resetDraft)}>{saving ? 'Saving...' : 'Save'}</button>
-            <button style={{ ...ui.button('#6c757d'), marginLeft: '6px' }} onClick={resetDraft}>Cancel</button>
+            <button style={ui.button()} disabled={saving || !draft.title.trim()} onClick={() => save({ title: draft.title, description: draft.description }, resetDraft)}>{saving ? 'Saving...' : 'Save'}</button>
+            <button style={{ ...ui.button('secondary'), marginLeft: '6px' }} onClick={resetDraft}>Cancel</button>
           </div>
         </div>
       )}
-      <table style={{ ...ui.table, marginTop: '20px', maxWidth: '640px' }}>
+      <table style={{ ...ui.table, marginTop: '12px', maxWidth: '640px' }}>
         <tbody>
           {[
             ...(project.is_personal ? [] : [['Number', project.number]]),
@@ -136,7 +136,7 @@ function OverviewPanel({ coreApi, project, reload, onDeleted }) {
             ['Folder', project.folder_path || 'Not set (the administrator has not configured a data folder)'],
             ['Created', formatDateTime(coreApi, project.created_at)]
           ].map(([k, v]) => (
-            <tr key={k}><td style={{ ...ui.td, color: '#666', width: '120px' }}>{k}</td><td style={ui.td}>{v}</td></tr>
+            <tr key={k}><td style={{ ...ui.td, color: 'var(--ink-muted)', width: '120px' }}>{k}</td><td style={ui.td}>{v}</td></tr>
           ))}
         </tbody>
       </table>
@@ -176,16 +176,16 @@ function ProjectPage({ coreApi, projectId, onBack }) {
 
   return (
     <div>
-      <div style={{ marginBottom: '12px' }}>
+      <div style={{ marginBottom: '8px' }}>
         <button style={ui.linkButton} onClick={onBack}>&larr; Projects</button>
-        <h2 style={{ margin: '8px 0 0', fontSize: '16px' }}>
+        <div style={ui.title}>
           {project.is_personal ? project.title : <>{project.number} &middot; {project.title}</>}
           <span style={{ ...ui.chip(ACCESS_COLORS[project.access]), marginLeft: '10px' }}>{ACCESS_LABELS[project.access]}</span>
-          {project.archived && <span style={ui.chip('#999')}>archived</span>}
-        </h2>
+          {project.archived && <span style={ui.chip('muted')}>archived</span>}
+        </div>
         {!project.can_write && <div style={ui.hint}>You can view this project but not add to it.</div>}
       </div>
-      <div style={{ ...ui.tabBar, marginBottom: '16px' }}>
+      <div style={{ ...ui.tabBar, marginBottom: '10px' }}>
         {tabs.map(([key, label]) => <div key={key} style={ui.tab(shown === key)} onClick={() => setTab(key)}>{label}</div>)}
       </div>
       {shown === 'overview' && <OverviewPanel coreApi={coreApi} project={project} reload={load} onDeleted={deleted} />}
