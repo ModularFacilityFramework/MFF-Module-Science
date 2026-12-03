@@ -15,7 +15,7 @@ const SCOPES = [
 ];
 const HEADERS = [['number', 'Number'], ['title', 'Title'], ['owner_label', 'Owner'], ['item_count', 'Items'], ['updated_at', 'Updated'], ['access', 'Your access']];
 const COLUMNS = {
-  number: { type: 'text' },
+  number: { value: (p) => (p.is_personal ? '' : p.number), type: 'text' },
   title: { type: 'text' },
   owner_label: { type: 'text' },
   item_count: { type: 'number' },
@@ -48,7 +48,7 @@ function ProjectList({ coreApi, onOpen, canCreate, refresh }) {
 
   const filtered = useMemo(() => {
     const needle = search.trim().toLowerCase();
-    return (projects || []).filter((p) => !needle || `${p.number} ${p.title} ${p.owner_label}`.toLowerCase().includes(needle));
+    return (projects || []).filter((p) => !needle || `${p.is_personal ? '' : p.number} ${p.title} ${p.owner_label}`.toLowerCase().includes(needle));
   }, [projects, search]);
   const table = useSortedRowsSafe(coreApi, filtered, COLUMNS, { rememberAs: 'science.projects.table', defaultSort: { column: 'updated_at', direction: 'desc' } });
 
@@ -103,7 +103,7 @@ function ProjectList({ coreApi, onOpen, canCreate, refresh }) {
             <tbody>
               {table.rows.map((p) => (
                 <tr key={p.id} style={p.archived ? ui.greyedRow : undefined}>
-                  <td style={ui.td}>{p.number}</td>
+                  <td style={ui.td}>{p.is_personal ? '' : p.number}</td>
                   <td style={ui.td}><button style={ui.linkButton} onClick={() => onOpen(p.id)}>{p.title}</button>{p.archived && <span style={ui.chip('#999')}>archived</span>}</td>
                   <td style={ui.td}>{p.owner_label}</td>
                   <td style={ui.td}>{p.item_count}</td>

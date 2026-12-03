@@ -81,3 +81,12 @@ test('an ALL place refuses sharing, hand-over, archive and delete; other project
     await refuseIfPersonal(conn(false), 2, what);
   }
 });
+
+test('a project summary says whether it is an ALL place (shown without its number)', () => {
+  const { summarise } = require('../services/projects');
+  const base = { id: 2, number: 'P-0002', title: 'ALL', owner_user_id: 1, archived: 0, is_template: 0 };
+  assert.equal(summarise({ ...base, is_personal: 1 }, 'owner', people).is_personal, true);
+  assert.equal(summarise({ ...base, is_personal: 0 }, 'owner', people).is_personal, false);
+  assert.equal(summarise(base, 'owner', people).is_personal, false);
+  assert.equal(summarise({ ...base, is_personal: 1 }, 'owner', people).number, 'P-0002'); // kept in the data
+});

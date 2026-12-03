@@ -131,7 +131,7 @@ function OverviewPanel({ coreApi, project, reload, onDeleted }) {
       <table style={{ ...ui.table, marginTop: '20px', maxWidth: '640px' }}>
         <tbody>
           {[
-            ['Number', project.number],
+            ...(project.is_personal ? [] : [['Number', project.number]]),
             ['Owner', project.owner.label],
             ['Folder', project.folder_path || 'Not set (the administrator has not configured a data folder)'],
             ['Created', formatDateTime(coreApi, project.created_at)]
@@ -179,7 +179,7 @@ function ProjectPage({ coreApi, projectId, onBack }) {
       <div style={{ marginBottom: '12px' }}>
         <button style={ui.linkButton} onClick={onBack}>&larr; Projects</button>
         <h2 style={{ margin: '8px 0 0', fontSize: '16px' }}>
-          {project.number} &middot; {project.title}
+          {project.is_personal ? project.title : <>{project.number} &middot; {project.title}</>}
           <span style={{ ...ui.chip(ACCESS_COLORS[project.access]), marginLeft: '10px' }}>{ACCESS_LABELS[project.access]}</span>
           {project.archived && <span style={ui.chip('#999')}>archived</span>}
         </h2>

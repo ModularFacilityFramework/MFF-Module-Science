@@ -62,6 +62,8 @@ function summarise(p, access, people) {
     owner_label: owner.label,
     archived: !!p.archived,
     is_template: !!Number(p.is_template),
+    // An ALL place (services/personal.js) is shown as "ALL" only, without its number (decided 03/12/2026).
+    is_personal: !!Number(p.is_personal),
     item_count: p.item_count,
     item_counts: p.item_counts,
     created_at: p.created_at,
@@ -79,6 +81,7 @@ async function listProjects(conn, user, people, { scope = 'all', search = '', in
   const rows = await conn.query(
     `SELECT p.id, p.number, p.title, p.owner_user_id, p.archived, p.everyone_access, p.created_at, p.updated_at,
             EXISTS (SELECT 1 FROM science_template t WHERE t.project_id = p.id) AS is_template,
+            EXISTS (SELECT 1 FROM science_personal_projects pp WHERE pp.project_id = p.id) AS is_personal,
             (SELECT MAX(CASE m.access WHEN 'write' THEN 2 ELSE 1 END) FROM science_project_members m
               WHERE m.project_id = p.id
                 AND ((m.member_type = 'user' AND m.member_id = ?) OR (m.member_type = 'group' AND m.member_id = ?))) AS member_level
@@ -117,9 +120,10 @@ async function getProjectSummary(conn, id, user, people) {
   if (!loaded || loaded.access === 'none') return null;
   const [{ n }] = await conn.query('SELECT COUNT(*) AS n FROM science_template WHERE project_id = ?', [id]);
   const isTemplate = !!Number(n);
+  const [{ n: personal }] = await conn.query('SELECT COUNT(*) AS n FROM science_personal_projects WHERE project_id = ?', [id]);
   const limited = itemsLimitedTo({ isTemplate, access: loaded.access, user }) !== null;
   const counts = await itemCounts(conn, user.id, id);
-  return summarise({ ...loaded.project, is_template: isTemplate, ...countItems(counts.get(Number(id)), limited) }, loaded.access, people);
+  return summarise({ ...loaded.project, is_template: isTemplate, is_personal: Number(personal), ...countItems(counts.get(Number(id)), limited) }, loaded.access, people);
 }
 
 // Adds a project, gives it its number and records its creation (`via`: how it was
