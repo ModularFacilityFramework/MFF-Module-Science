@@ -1,13 +1,18 @@
 // "A person must have a project before using any project-based task."
 // A project counts when the person can write in it, it is not archived and it is
-// not the Project template. Someone with no such project cannot make one
-// themselves: they ask for one (services/requests.js). Administrators and
-// developers can always create. There is no limit on how many projects a person
-// may have (decided 27/11/2026): disk quotas, later, are the only limit planned.
-// On core 0.1.227 or later core's own rule (this one plus its settings) decides
-// who may create: coreRule below, from coreMayCreate() in
-// services/coreExtras.js; null where core has none. One exception: a module
-// importing its old local projects (services/imports.js).
+// not the Project template. There is no limit on how many projects a person may
+// have (decided 27/11/2026): disk quotas, later, are the only limit planned.
+//
+// Who creates directly, with no request and no approval (the user's order of
+// 03/12/2026: "Remove that approval for PI and staff and above in seniority"):
+// administrators and developers, the core roles in DIRECT_ROLES, and anyone whose
+// core job position is in DIRECT_POSITIONS. They can create even with no project
+// yet, whatever core's settings say. Everyone else (students, "Other", no job
+// position set) creates once they have a project; with none they ask for one
+// (services/requests.js) and an approver decides.
+// On core 0.1.227 or later core's own rule decides for everyone else: coreRule
+// below, from coreMayCreate() in services/coreExtras.js; null where core has none.
+// One exception: a module importing its old local projects (services/imports.js).
 const { isStaff, resolveAccess, canWrite } = require('./access');
 const { userLabel } = require('./people');
 const { listProjects } = require('./projects');
@@ -19,14 +24,34 @@ const SCIENCE_LINK = '/dashboard?tab=science';
 // For a project in the list's shape (listProjects / getProjectSummary).
 const isWorkProject = (p) => !!p.can_write && !p.is_template && !p.archived;
 
-const mayCreate = (user, projectCount) => isStaff(user) || projectCount > 0;
+// Core roles at staff level and above (administrator and developer are in isStaff).
+const DIRECT_ROLES = ['facility_staff', 'facility_manager', 'facility_superuser'];
+// Core job position names (setup_job_positions) at staff level and above, compared
+// without case or surrounding spaces. A position not listed here, "Other", or none
+// at all means a request and an approval for the first project.
+const DIRECT_POSITIONS = ['PI', 'Staff', 'Postdoc', 'Senior Postdoc', 'RA', 'SRA', 'Technician', 'SO', 'SSO'];
+const positionKey = (name) => String(name || '').trim().toLowerCase();
+const DIRECT_POSITION_KEYS = new Set(DIRECT_POSITIONS.map(positionKey));
 
-// { has_project, project_count, can_create, can_request }. Whoever cannot create
-// asks for a project.
+// May this person create a project directly, with no project yet and no approval?
+// `user` is req.user (roles); `person` their row from coreApi.listUsers()
+// (job_position), or undefined when core does not list them.
+function createsDirectly(user, person) {
+  if (isStaff(user)) return true;
+  const roles = [...((user && user.roles) || []), ...((person && person.roles) || [])].map((r) => String(r).toLowerCase());
+  if (roles.some((r) => DIRECT_ROLES.includes(r))) return true;
+  return !!person && DIRECT_POSITION_KEYS.has(positionKey(person.job_position));
+}
+
+const mayCreate = (user, projectCount, person) => createsDirectly(user, person) || projectCount > 0;
+
+// { has_project, project_count, can_create, can_request, creates_directly }.
+// Whoever cannot create asks for a project.
 async function projectStatus(conn, user, people, coreRule = null) {
   const count = (await listProjects(conn, user, people)).filter(isWorkProject).length;
-  const create = coreRule === null ? mayCreate(user, count) : coreRule;
-  return { has_project: count > 0, project_count: count, can_create: create, can_request: !create };
+  const direct = createsDirectly(user, people && people.usersById ? people.usersById.get(Number(user.id)) : undefined);
+  const create = direct || (coreRule === null ? mayCreate(user, count) : coreRule);
+  return { has_project: count > 0, project_count: count, can_create: create, can_request: !create, creates_directly: direct };
 }
 
 async function requireMayCreate(conn, user, people, coreRule = null) {
@@ -90,6 +115,6 @@ async function removalImpact(conn, member, access, people) {
 }
 
 module.exports = {
-  SCIENCE_LINK, isWorkProject, mayCreate, projectStatus, requireMayCreate,
+  SCIENCE_LINK, DIRECT_ROLES, DIRECT_POSITIONS, createsDirectly, isWorkProject, mayCreate, projectStatus, requireMayCreate,
   hasWorkProject, strandedBy, peopleBehind, removalImpact
 };

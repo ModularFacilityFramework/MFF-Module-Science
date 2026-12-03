@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { isWorkProject, mayCreate, hasWorkProject, strandedBy, peopleBehind } = require('../services/membership');
+const { isWorkProject, mayCreate, createsDirectly, projectStatus, DIRECT_POSITIONS, hasWorkProject, strandedBy, peopleBehind } = require('../services/membership');
 const { coreMayCreate, askCoreMayCreate } = require('../services/coreExtras');
 const { countItems } = require('../services/projects');
 const { parseRequest, requestOptions, shapeRequest, decideRequest } = require('../services/requests');
@@ -24,6 +24,39 @@ test('without a project you cannot create one; administrators and developers alw
   assert.equal(mayCreate(person(1), 1), true);
   assert.equal(mayCreate(person(1), 10000), true); // no limit on the number
   assert.equal(mayCreate(person(1, { roles: ['developer'] }), 0), true);
+});
+
+test('PI and staff-level positions or roles create directly, with no project and no approval', () => {
+  const user = (roles = ['facility_user']) => ({ id: 1, roles });
+  for (const position of DIRECT_POSITIONS) {
+    assert.equal(createsDirectly(user(), person(1, { job_position: position })), true, position);
+    assert.equal(mayCreate(user(), 0, person(1, { job_position: position })), true, position);
+  }
+  assert.equal(createsDirectly(user(), person(1, { job_position: '  pi ' })), true); // case and spaces ignored
+  for (const position of ['PhD student', 'Master student', 'Other', 'Visitor', null, undefined, '']) {
+    assert.equal(createsDirectly(user(), person(1, { job_position: position })), false, String(position));
+    assert.equal(mayCreate(user(), 0, person(1, { job_position: position })), false, String(position));
+    assert.equal(mayCreate(user(), 1, person(1, { job_position: position })), true, String(position));
+  }
+  for (const role of ['facility_staff', 'facility_manager', 'facility_superuser', 'administrator', 'developer']) {
+    assert.equal(createsDirectly(user([role]), person(1, { job_position: 'PhD student' })), true, role);
+  }
+  assert.equal(createsDirectly(user(), person(1, { roles: ['facility_staff'] })), true); // roles from core's list too
+  assert.equal(createsDirectly(user(), undefined), false); // not listed by core: approval
+});
+
+test('projectStatus: a PI with no project may create even when core says no; others follow core', async () => {
+  const conn = { query: async () => [] }; // no projects at all
+  const people = (p) => ({ users: [p], groups: [], usersById: new Map([[1, p]]), groupsById: new Map() });
+  const req = { id: 1, roles: ['facility_user'] };
+  const pi = await projectStatus(conn, req, people(person(1, { job_position: 'PI' })), false);
+  assert.deepEqual([pi.has_project, pi.can_create, pi.can_request, pi.creates_directly], [false, true, false, true]);
+  const student = await projectStatus(conn, req, people(person(1, { job_position: 'PhD student' })), null);
+  assert.deepEqual([student.can_create, student.can_request, student.creates_directly], [false, true, false]);
+  const studentCoreYes = await projectStatus(conn, req, people(person(1, { job_position: 'PhD student' })), true);
+  assert.equal(studentCoreYes.can_create, true);
+  const unset = await projectStatus(conn, req, people(person(1, { job_position: null })), null);
+  assert.deepEqual([unset.can_create, unset.can_request], [false, true]);
 });
 
 test('hasWorkProject: ownership or a write share, never the template', () => {
