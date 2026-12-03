@@ -150,3 +150,35 @@ CREATE TABLE IF NOT EXISTS science_project_requests (
   KEY idx_status (status),
   CONSTRAINT fk_science_requests_project FOREIGN KEY (project_id) REFERENCES science_projects(id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- What happened to each project, who did it and when (backend/services/projectLog.js):
+-- creation, sharing (added, level changed, removed), hand-over, rename, archive,
+-- restore, deletion, marking as someone's ALL place. No foreign key on purpose:
+-- the rows outlive a deleted project, which is why its number and title are kept here.
+CREATE TABLE IF NOT EXISTS science_project_log (
+  id BIGINT AUTO_INCREMENT PRIMARY KEY,
+  project_id BIGINT NOT NULL,
+  project_number VARCHAR(20) NULL,
+  project_title VARCHAR(255) NULL,
+  actor_user_id BIGINT NOT NULL,
+  action VARCHAR(32) NOT NULL,
+  target_type VARCHAR(16) NULL,
+  target_id BIGINT NULL,
+  target_label VARCHAR(255) NULL,
+  old_value VARCHAR(255) NULL,
+  new_value VARCHAR(255) NULL,
+  detail TEXT NULL,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  KEY idx_project_time (project_id, created_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- A person's own place, ALL (backend/services/personal.js): one project per person
+-- and one person per project. While marked it cannot be shared, handed over,
+-- archived or deleted.
+CREATE TABLE IF NOT EXISTS science_personal_projects (
+  user_id BIGINT NOT NULL PRIMARY KEY,
+  project_id BIGINT NOT NULL,
+  marked_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE KEY uq_personal_project (project_id),
+  CONSTRAINT fk_science_personal_project FOREIGN KEY (project_id) REFERENCES science_projects(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

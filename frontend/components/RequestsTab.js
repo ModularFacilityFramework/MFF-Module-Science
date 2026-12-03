@@ -1,6 +1,7 @@
 // "Request a project": the form and the person's own requests, and for approvers
 // the requests to decide. The backend decides who may do what.
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { formatDateTime } from '../lib/dates';
 import { ui, errorText } from '../lib/ui';
 import { usePageStateSafe } from '../lib/usePageStateSafe';
 import { projectsChanged } from '../lib/projectsChanged';
@@ -13,7 +14,7 @@ const EMPTY_DRAFT = { title: '', description: '', group_id: null, pi_user_id: nu
 const validDraft = (d) => !!d && typeof d === 'object' && typeof d.title === 'string' && typeof d.description === 'string';
 const validNotes = (v) => !!v && typeof v === 'object' && !Array.isArray(v) && Object.values(v).every((x) => typeof x === 'string');
 
-const date = (v) => (v ? new Date(v).toLocaleString() : '');
+
 const status = (r) => <span style={ui.chip(STATUS_COLORS[r.status])}>{STATUS_LABELS[r.status]}</span>;
 
 const COLUMNS = {
@@ -36,11 +37,11 @@ function Title({ r }) {
   );
 }
 
-function Decision({ r }) {
+function Decision({ coreApi, r }) {
   if (r.status !== 'approved' && r.status !== 'declined') return null;
   return (
     <div style={ui.meta}>
-      {r.decided_by_label ? `by ${r.decided_by_label}` : ''}{r.decided_at ? `, ${date(r.decided_at)}` : ''}
+      {r.decided_by_label ? `by ${r.decided_by_label}` : ''}{r.decided_at ? `, ${formatDateTime(coreApi, r.decided_at)}` : ''}
       {r.decision_note && <div style={{ whiteSpace: 'pre-wrap' }}>{r.decision_note}</div>}
     </div>
   );
@@ -112,8 +113,8 @@ function MyRequests({ coreApi, rows, onCancel, busy }) {
               <Title r={r} />
               <td style={ui.td}>{r.group_label || ''}</td>
               <td style={ui.td}>{r.pi_label || ''}</td>
-              <td style={ui.td}>{date(r.created_at)}</td>
-              <td style={ui.td}>{status(r)}{r.unseen && <span style={ui.chip('#007bff')}>new</span>}<Decision r={r} /></td>
+              <td style={ui.td}>{formatDateTime(coreApi, r.created_at)}</td>
+              <td style={ui.td}>{status(r)}{r.unseen && <span style={ui.chip('#007bff')}>new</span>}<Decision coreApi={coreApi} r={r} /></td>
               <td style={ui.td}>{r.status === 'pending' && <button style={ui.button('#6c757d')} disabled={busy} onClick={() => onCancel(r)}>Cancel request</button>}</td>
             </tr>
           ))}
@@ -178,7 +179,7 @@ function ReviewPanel({ coreApi, onDecided }) {
                   <Title r={r} />
                   <td style={ui.td}>{r.group_label || ''}</td>
                   <td style={ui.td}>{r.pi_label || ''}</td>
-                  <td style={ui.td}>{date(r.created_at)}</td>
+                  <td style={ui.td}>{formatDateTime(coreApi, r.created_at)}</td>
                   <td style={ui.td}>{status(r)}</td>
                   <td style={ui.td}>
                     {r.status === 'pending' ? (
@@ -189,7 +190,7 @@ function ReviewPanel({ coreApi, onDecided }) {
                           <button style={{ ...ui.button('#dc3545'), marginLeft: '6px' }} disabled={busy} onClick={() => decide(r, 'decline')}>Decline</button>
                         </div>
                       </div>
-                    ) : <Decision r={r} />}
+                    ) : <Decision coreApi={coreApi} r={r} />}
                   </td>
                 </tr>
               ))}

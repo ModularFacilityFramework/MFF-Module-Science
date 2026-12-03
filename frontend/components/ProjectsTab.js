@@ -1,6 +1,8 @@
 // The Projects tab: the list of projects the user can reach, and the project page.
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import ProjectPage from './ProjectPage';
+import ShareChooser, { validShares } from './ShareChooser';
+import { formatDateTime } from '../lib/dates';
 import { ui, ACCESS_COLORS, ACCESS_LABELS, errorText } from '../lib/ui';
 import { usePageStateSafe } from '../lib/usePageStateSafe';
 import { projectsChanged } from '../lib/projectsChanged';
@@ -20,10 +22,14 @@ const COLUMNS = {
   updated_at: { type: 'date' },
   access: { value: (p) => ACCESS_LABELS[p.access], type: 'text' }
 };
-const validDraft = (d) => d === null || (d && typeof d === 'object' && typeof d.title === 'string' && typeof d.description === 'string');
+// A saved draft from before sharing at creation has no shares: it is still valid (none chosen).
+const validDraft = (d) => d === null || (d && typeof d === 'object' && typeof d.title === 'string' && typeof d.description === 'string' &&
+  (d.shares === undefined || validShares(d.shares)));
 
 function ProjectList({ coreApi, onOpen, canCreate, refresh }) {
-  const { api } = coreApi;
+  const { api, useAuth } = coreApi;
+  const { userData } = useAuth();
+  const myId = userData && userData.user ? userData.user.id : null;
   const [scope, setScope] = usePageStateSafe(coreApi, 'science.projects.scope', 'all', SCOPES.map((s) => s[0]));
   const [search, setSearch] = usePageStateSafe(coreApi, 'science.projects.search', '', (v) => typeof v === 'string');
   const [archived, setArchived] = usePageStateSafe(coreApi, 'science.projects.archived', false, (v) => typeof v === 'boolean');
@@ -49,7 +55,8 @@ function ProjectList({ coreApi, onOpen, canCreate, refresh }) {
   function create() {
     setSaving(true);
     setError('');
-    api.post('/science/projects', { title: draft.title, description: draft.description })
+    const shares = (draft.shares || []).map(({ member_type, member_id, access }) => ({ member_type, member_id, access }));
+    api.post('/science/projects', { title: draft.title, description: draft.description, shares })
       .then((res) => { resetDraft(); projectsChanged(coreApi); if (refresh) refresh(); onOpen(res.data.id); })
       .catch((err) => setError(errorText(err)))
       .finally(() => setSaving(false));
@@ -64,7 +71,7 @@ function ProjectList({ coreApi, onOpen, canCreate, refresh }) {
         <input style={{ ...ui.input, minWidth: '220px' }} placeholder="Search number, title or owner" value={search} onChange={(e) => setSearch(e.target.value)} />
         <label style={ui.meta}><input type="checkbox" checked={archived} onChange={(e) => setArchived(e.target.checked)} /> Show archived</label>
         <span style={{ flex: 1 }} />
-        {canCreate && draft === null && <button style={ui.button('#28a745')} onClick={() => setDraft({ title: '', description: '' })}>+ New project</button>}
+        {canCreate && draft === null && <button style={ui.button('#28a745')} onClick={() => setDraft({ title: '', description: '', shares: [] })}>+ New project</button>}
       </div>
 
       {canCreate && draft !== null && (
@@ -74,6 +81,7 @@ function ProjectList({ coreApi, onOpen, canCreate, refresh }) {
           <input style={{ ...ui.input, width: '100%', boxSizing: 'border-box' }} value={draft.title} maxLength={255} onChange={(e) => setDraft({ ...draft, title: e.target.value })} />
           <label style={ui.label}>Description (optional)</label>
           <textarea style={ui.textarea} rows={3} value={draft.description} onChange={(e) => setDraft({ ...draft, description: e.target.value })} />
+          <ShareChooser coreApi={coreApi} ownerId={myId} shares={draft.shares || []} onChange={(shares) => setDraft({ ...draft, shares })} />
           <div style={{ marginTop: '10px' }}>
             <button style={ui.button('#28a745')} disabled={saving || !draft.title.trim()} onClick={create}>{saving ? 'Creating...' : 'Create'}</button>
             <button style={{ ...ui.button('#6c757d'), marginLeft: '6px' }} onClick={resetDraft}>Cancel</button>
@@ -99,7 +107,7 @@ function ProjectList({ coreApi, onOpen, canCreate, refresh }) {
                   <td style={ui.td}><button style={ui.linkButton} onClick={() => onOpen(p.id)}>{p.title}</button>{p.archived && <span style={ui.chip('#999')}>archived</span>}</td>
                   <td style={ui.td}>{p.owner_label}</td>
                   <td style={ui.td}>{p.item_count}</td>
-                  <td style={ui.td}>{p.updated_at ? new Date(p.updated_at).toLocaleString() : ''}</td>
+                  <td style={ui.td}>{formatDateTime(coreApi, p.updated_at)}</td>
                   <td style={ui.td}><span style={ui.chip(ACCESS_COLORS[p.access])}>{ACCESS_LABELS[p.access]}</span></td>
                 </tr>
               ))}

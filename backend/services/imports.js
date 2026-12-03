@@ -47,7 +47,7 @@ async function importProject(conn, coreApi, user, moduleId, body) {
   let made;
   await conn.beginTransaction();
   try {
-    made = await insertProject(conn, coreApi, { title, description, ownerId: user.id, createdBy: user.id });
+    made = await insertProject(conn, coreApi, { title, description, ownerId: user.id, createdBy: user.id, via: `imported from ${moduleId}` });
     await conn.query(
       'INSERT INTO science_project_imports (module_id, old_id, owner_user_id, project_id) VALUES (?, ?, ?, ?)',
       [moduleId, oldId, user.id, made.id]

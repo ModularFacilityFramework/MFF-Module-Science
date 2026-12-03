@@ -3,6 +3,7 @@ const path = require('path');
 const { resolveAccess, isStaff, higher, levelFromNumber, itemsLimitedTo, canWrite, canManage, canRead } = require('./access');
 const { describeUser } = require('./people');
 const { cleanString } = require('./http');
+const { logChange } = require('./projectLog');
 
 async function loadProjectAccess(conn, id, user) {
   const rows = await conn.query('SELECT * FROM science_projects WHERE id = ?', [id]);
@@ -121,14 +122,30 @@ async function getProjectSummary(conn, id, user, people) {
   return summarise({ ...loaded.project, is_template: isTemplate, ...countItems(counts.get(Number(id)), limited) }, loaded.access, people);
 }
 
-// Adds a project and gives it its number. The caller owns the transaction.
-async function insertProject(conn, coreApi, { title, description, ownerId, createdBy }) {
+// Adds a project, gives it its number and records its creation (`via`: how it was
+// made, e.g. "request 4"; optional). The caller owns the transaction.
+async function insertProject(conn, coreApi, { title, description, ownerId, createdBy, via = null }) {
   const r = await conn.query(
     'INSERT INTO science_projects (title, description, owner_user_id, created_by) VALUES (?, ?, ?, ?)',
     [title, description, ownerId, createdBy]
   );
   const number = await assignNumber(conn, coreApi, r.insertId, title);
-  return { id: Number(r.insertId), number };
+  const made = { id: Number(r.insertId), number, title };
+  await logChange(conn, made, createdBy, 'created', { newValue: via, detail: Number(ownerId) === Number(createdBy) ? null : { owner_user_id: Number(ownerId) } });
+  return { id: made.id, number };
+}
+
+// Adds validated shares (services/shares.js) to a project and records each one.
+// The caller owns the transaction.
+async function insertShares(conn, project, shares, actorId) {
+  for (const s of shares) {
+    await conn.query(
+      `INSERT INTO science_project_members (project_id, member_type, member_id, access, added_by) VALUES (?, ?, ?, ?, ?)
+       ON DUPLICATE KEY UPDATE access = VALUES(access)`,
+      [project.id, s.type, s.id, s.access, actorId]
+    );
+    await logChange(conn, project, actorId, 'shared', { targetType: s.type, targetId: s.id, targetLabel: s.label, newValue: s.access });
+  }
 }
 
 function parseProject(body) {
@@ -140,12 +157,14 @@ function parseProject(body) {
 
 // Creates a project owned by `user`; used by the Science page and by the picker's
 // "+ New project". Who may do that is membership.js's requireMayCreate().
-// Returns { id, number }.
-async function createProject(conn, coreApi, user, body) {
+// shares: already checked by services/shares.js (Science's own page only), added in
+// the same transaction. Returns { id, number }.
+async function createProject(conn, coreApi, user, body, shares = []) {
   const fields = parseProject(body);
   await conn.beginTransaction();
   try {
     const made = await insertProject(conn, coreApi, { ...fields, ownerId: user.id, createdBy: user.id });
+    await insertShares(conn, { ...made, title: fields.title }, shares, user.id);
     await conn.commit();
     return made;
   } catch (err) {
@@ -170,4 +189,4 @@ function folderPathFor(coreApi, number, title) {
   return path.join(base, 'projects', `${number}_${slug(title)}`);
 }
 
-module.exports = { loadProjectAccess, accessFlags, summarise, countItems, listProjects, getProjectSummary, createProject, insertProject, parseProject, assignNumber, slug, folderPathFor };
+module.exports = { loadProjectAccess, accessFlags, summarise, countItems, listProjects, getProjectSummary, createProject, insertProject, insertShares, parseProject, assignNumber, slug, folderPathFor };

@@ -8,6 +8,9 @@ const { route, HttpError, cleanString, parseId } = require('../services/http');
 const { canWrite, canManage, itemsLimitedTo, materialLinkableTo, isStaff } = require('../services/access');
 const { loadPeople, describeUser, userLabel, isSelectable } = require('../services/people');
 const { loadProjectAccess, accessFlags, listProjects, createProject } = require('../services/projects');
+const { parseShare, parseShares, shareLabel } = require('../services/shares');
+const { logChange, listLog } = require('../services/projectLog');
+const { personalOwner, personalProjectOf, refuseIfPersonal } = require('../services/personal');
 const { findTemplateId, ensureTemplateQuietly } = require('../services/template');
 const { requireMayCreate, removalImpact } = require('../services/membership');
 const { askCoreMayCreate } = require('../services/coreExtras');
@@ -40,12 +43,15 @@ module.exports = function buildRouter(coreApi) {
     }));
   }));
 
-  // POST /projects { title, description } - the caller becomes the owner. Someone with no
-  // project yet asks for one instead (services/membership.js).
+  // POST /projects { title, description, shares?: [{ member_type: 'user'|'group', member_id, access: 'read'|'write' }] }
+  // - the caller becomes the owner; the shares are added at once, in the same step.
+  // Someone who may not create asks for a project instead (services/membership.js).
   router.post('/projects', auth, askCoreMayCreate(coreApi), route(pool, async (req, res, conn) => {
     await ensureTemplateQuietly(conn, coreApi);
-    await requireMayCreate(conn, req.user, await loadPeople(coreApi), req.coreMayCreate);
-    res.status(201).json(await createProject(conn, coreApi, req.user, req.body || {}));
+    const people = await loadPeople(coreApi);
+    await requireMayCreate(conn, req.user, people, req.coreMayCreate);
+    const shares = parseShares((req.body || {}).shares, people, req.user.id);
+    res.status(201).json(await createProject(conn, coreApi, req.user, req.body || {}, shares));
   }));
 
   // GET /projects/:id - the project page: members, linked materials and registered items.
@@ -74,8 +80,11 @@ module.exports = function buildRouter(coreApi) {
       [project.id]
     );
     const isTemplate = (await findTemplateId(conn)) === Number(project.id);
+    const personalOf = await personalOwner(conn, project.id);
     const onlyCreatedBy = itemsLimitedTo({ isTemplate, access, user: req.user });
     const items = await listItems(conn, project.id, people, { onlyCreatedBy });
+    const flags = accessFlags(access);
+    const isOwner = Number(project.owner_user_id) === Number(req.user.id);
     res.json({
       id: project.id,
       number: project.number,
@@ -84,10 +93,14 @@ module.exports = function buildRouter(coreApi) {
       folder_path: project.folder_path,
       archived: !!project.archived,
       is_template: isTemplate,
+      is_personal: personalOf !== null,
       created_at: project.created_at,
       updated_at: project.updated_at,
       owner,
-      ...accessFlags(access),
+      ...flags,
+      can_delete: flags.can_manage && !isTemplate && personalOf === null,
+      can_mark_personal: isOwner && isStaff(req.user) && !isTemplate && personalOf === null && !project.archived && !members.length && !project.everyone_access &&
+        (await personalProjectOf(conn, req.user.id)) === null,
       members: memberRows,
       materials: materials.map((m) => ({ ...m, owner_label: describeUser(people, m.owner_user_id).label })),
       items,
@@ -100,14 +113,27 @@ module.exports = function buildRouter(coreApi) {
     const { project } = await requireProject(conn, req, 'manage');
     const title = req.body.title === undefined ? project.title : cleanString(req.body.title, { max: 255, required: true, field: 'title' });
     const description = req.body.description === undefined ? project.description : cleanString(req.body.description, { max: 20000, field: 'description' });
-    const archived = req.body.archived === undefined ? project.archived : req.body.archived ? 1 : 0;
-    await conn.query('UPDATE science_projects SET title = ?, description = ?, archived = ? WHERE id = ?', [title, description, archived, project.id]);
+    const archived = req.body.archived === undefined ? Number(project.archived) : req.body.archived ? 1 : 0;
+    if (archived && !Number(project.archived)) await refuseIfPersonal(conn, project.id, 'archive');
+    await conn.beginTransaction();
+    try {
+      await conn.query('UPDATE science_projects SET title = ?, description = ?, archived = ? WHERE id = ?', [title, description, archived, project.id]);
+      const now = { ...project, title };
+      if (title !== project.title) await logChange(conn, now, req.user.id, 'renamed', { oldValue: project.title, newValue: title });
+      if ((description || null) !== (project.description || null)) await logChange(conn, now, req.user.id, 'description_changed');
+      if (archived !== Number(project.archived)) await logChange(conn, now, req.user.id, archived ? 'archived' : 'restored');
+      await conn.commit();
+    } catch (err) {
+      await conn.rollback();
+      throw err;
+    }
     res.json({ success: true });
   }));
 
   // POST /projects/:id/transfer { user_id } - hand the project to another user; the previous owner stays on as a write member.
   router.post('/projects/:id/transfer', auth, route(pool, async (req, res, conn) => {
     const { project } = await requireProject(conn, req, 'manage');
+    await refuseIfPersonal(conn, project.id, 'hand_over');
     const newOwnerId = parseId(req.body.user_id, 'user_id');
     const people = await loadPeople(coreApi);
     const target = people.usersById.get(newOwnerId);
@@ -122,6 +148,9 @@ module.exports = function buildRouter(coreApi) {
          ON DUPLICATE KEY UPDATE access = 'write'`,
         [project.id, project.owner_user_id, req.user.id]
       );
+      await logChange(conn, project, req.user.id, 'handed_over', {
+        targetType: 'user', targetId: newOwnerId, targetLabel: userLabel(target), oldValue: describeUser(people, project.owner_user_id).label
+      });
       await conn.commit();
     } catch (err) {
       await conn.rollback();
@@ -144,70 +173,190 @@ module.exports = function buildRouter(coreApi) {
 
   const setEveryone = (conn, id, access) => conn.query('UPDATE science_projects SET everyone_access = ? WHERE id = ?', [access, id]);
 
+  const everyoneLabel = 'Everyone (all users)';
+  // Runs fn inside a transaction on conn.
+  async function inTransaction(conn, fn) {
+    await conn.beginTransaction();
+    try {
+      const out = await fn();
+      await conn.commit();
+      return out;
+    } catch (err) {
+      await conn.rollback();
+      throw err;
+    }
+  }
+
   // POST /projects/:id/members { member_type: 'user'|'group'|'everyone', member_id, access: 'read'|'write' } - add, or change the level of, a share.
-  // Read by default. "everyone" (no member_id) is only offered on the Project template.
+  // Read by default. "everyone" (no member_id) is only offered on the Project template. Each change is recorded.
   router.post('/projects/:id/members', auth, route(pool, async (req, res, conn) => {
-    const { project } = await requireProject(conn, req, 'manage');
-    const type = req.body.member_type;
-    if (type === 'everyone') {
+    const { project, members } = await requireProject(conn, req, 'manage');
+    await refuseIfPersonal(conn, project.id, 'share');
+    const body = req.body || {};
+    if (body.member_type === 'everyone') {
       if ((await findTemplateId(conn)) !== Number(project.id)) throw new HttpError(400, 'Only the Project template can be shared with everyone');
-      const level = req.body.access === undefined ? 'read' : req.body.access;
+      const level = body.access === undefined ? 'read' : body.access;
       if (level !== 'read' && level !== 'write') throw new HttpError(400, 'access must be "read" or "write"');
-      await setEveryone(conn, project.id, level);
+      await inTransaction(conn, async () => {
+        await setEveryone(conn, project.id, level);
+        if (project.everyone_access !== level) {
+          await logChange(conn, project, req.user.id, project.everyone_access ? 'access_changed' : 'shared', { targetType: 'everyone', targetLabel: everyoneLabel, oldValue: project.everyone_access, newValue: level });
+        }
+      });
       res.status(201).json({ success: true });
       return;
     }
-    if (type !== 'user' && type !== 'group') throw new HttpError(400, 'member_type must be "user" or "group"');
-    const memberId = parseId(req.body.member_id, 'member_id');
-    const access = req.body.access === undefined ? 'read' : req.body.access;
-    if (access !== 'read' && access !== 'write') throw new HttpError(400, 'access must be "read" or "write"');
-    const people = await loadPeople(coreApi);
-    if (type === 'user') {
-      const u = people.usersById.get(memberId);
-      if (!u || !isSelectable(u)) throw new HttpError(400, 'Unknown user');
-      if (memberId === Number(project.owner_user_id)) throw new HttpError(400, 'The owner already has full access');
-    } else {
-      const g = people.groupsById.get(memberId);
-      if (!g || g.archived_at) throw new HttpError(400, 'Unknown group');
-    }
-    await conn.query(
-      `INSERT INTO science_project_members (project_id, member_type, member_id, access, added_by) VALUES (?, ?, ?, ?, ?)
-       ON DUPLICATE KEY UPDATE access = VALUES(access)`,
-      [project.id, type, memberId, access, req.user.id]
-    );
-    await touch(conn, project.id);
+    const share = parseShare(body, await loadPeople(coreApi), project.owner_user_id);
+    const before = members.find((m) => m.member_type === share.type && Number(m.member_id) === share.id);
+    await inTransaction(conn, async () => {
+      await conn.query(
+        `INSERT INTO science_project_members (project_id, member_type, member_id, access, added_by) VALUES (?, ?, ?, ?, ?)
+         ON DUPLICATE KEY UPDATE access = VALUES(access)`,
+        [project.id, share.type, share.id, share.access, req.user.id]
+      );
+      await touch(conn, project.id);
+      if (!before || before.access !== share.access) {
+        await logChange(conn, project, req.user.id, before ? 'access_changed' : 'shared', {
+          targetType: share.type, targetId: share.id, targetLabel: share.label, oldValue: before ? before.access : null, newValue: share.access
+        });
+      }
+    });
     res.status(201).json({ success: true });
   }));
 
   // PUT /projects/:id/members/:memberRowId { access }
   router.put('/projects/:id/members/:memberRowId', auth, route(pool, async (req, res, conn) => {
-    const { project } = await requireProject(conn, req, 'manage');
+    const { project, members } = await requireProject(conn, req, 'manage');
     const access = req.body.access;
     if (access !== 'read' && access !== 'write') throw new HttpError(400, 'access must be "read" or "write"');
     if (req.params.memberRowId === 'everyone') {
       if (!project.everyone_access) throw new HttpError(404, 'Member not found');
-      await setEveryone(conn, project.id, access);
+      await inTransaction(conn, async () => {
+        await setEveryone(conn, project.id, access);
+        if (project.everyone_access !== access) {
+          await logChange(conn, project, req.user.id, 'access_changed', { targetType: 'everyone', targetLabel: everyoneLabel, oldValue: project.everyone_access, newValue: access });
+        }
+      });
       res.json({ success: true });
       return;
     }
-    const r = await conn.query('UPDATE science_project_members SET access = ? WHERE id = ? AND project_id = ?', [access, parseId(req.params.memberRowId, 'member'), project.id]);
-    if (!r.affectedRows) throw new HttpError(404, 'Member not found');
-    await touch(conn, project.id);
+    const rowId = parseId(req.params.memberRowId, 'member');
+    const row = members.find((m) => Number(m.id) === rowId);
+    if (!row) throw new HttpError(404, 'Member not found');
+    const people = await loadPeople(coreApi);
+    await inTransaction(conn, async () => {
+      await conn.query('UPDATE science_project_members SET access = ? WHERE id = ? AND project_id = ?', [access, rowId, project.id]);
+      await touch(conn, project.id);
+      if (row.access !== access) {
+        await logChange(conn, project, req.user.id, 'access_changed', {
+          targetType: row.member_type, targetId: row.member_id, targetLabel: shareLabel(row, people), oldValue: row.access, newValue: access
+        });
+      }
+    });
     res.json({ success: true });
   }));
 
-  // DELETE /projects/:id/members/:memberRowId
+  // DELETE /projects/:id/members/:memberRowId - unshare. Always allowed (also on an ALL place).
   router.delete('/projects/:id/members/:memberRowId', auth, route(pool, async (req, res, conn) => {
-    const { project } = await requireProject(conn, req, 'manage');
+    const { project, members } = await requireProject(conn, req, 'manage');
     if (req.params.memberRowId === 'everyone') {
       if (!project.everyone_access) throw new HttpError(404, 'Member not found');
-      await setEveryone(conn, project.id, null);
+      await inTransaction(conn, async () => {
+        await setEveryone(conn, project.id, null);
+        await logChange(conn, project, req.user.id, 'unshared', { targetType: 'everyone', targetLabel: everyoneLabel, oldValue: project.everyone_access });
+      });
       res.json({ success: true });
       return;
     }
-    const r = await conn.query('DELETE FROM science_project_members WHERE id = ? AND project_id = ?', [parseId(req.params.memberRowId, 'member'), project.id]);
-    if (!r.affectedRows) throw new HttpError(404, 'Member not found');
-    await touch(conn, project.id);
+    const rowId = parseId(req.params.memberRowId, 'member');
+    const row = members.find((m) => Number(m.id) === rowId);
+    if (!row) throw new HttpError(404, 'Member not found');
+    const people = await loadPeople(coreApi);
+    await inTransaction(conn, async () => {
+      await conn.query('DELETE FROM science_project_members WHERE id = ? AND project_id = ?', [rowId, project.id]);
+      await touch(conn, project.id);
+      await logChange(conn, project, req.user.id, 'unshared', {
+        targetType: row.member_type, targetId: row.member_id, targetLabel: shareLabel(row, people), oldValue: row.access
+      });
+    });
+    res.json({ success: true });
+  }));
+
+  // GET /projects/:id/log - what happened to the project, newest first. Owner, administrators, developers.
+  router.get('/projects/:id/log', auth, route(pool, async (req, res, conn) => {
+    const { project } = await requireProject(conn, req, 'manage');
+    res.json(await listLog(conn, project.id, await loadPeople(coreApi)));
+  }));
+
+  // What deleting a project removes, for the confirmation and the record.
+  async function deletionSummary(conn, project, members, people) {
+    const items = await conn.query(
+      'SELECT module_id, COUNT(*) AS n FROM science_project_items WHERE project_id = ? GROUP BY module_id ORDER BY module_id',
+      [project.id]
+    );
+    const [{ n: materials }] = await conn.query('SELECT COUNT(*) AS n FROM science_project_materials WHERE project_id = ?', [project.id]);
+    const shares = members.map((m) => ({ label: shareLabel(m, people), member_type: m.member_type, access: m.access }));
+    if (project.everyone_access) shares.push({ label: everyoneLabel, member_type: 'everyone', access: project.everyone_access });
+    return {
+      number: project.number,
+      title: project.title,
+      items_by_module: items.map((r) => ({ module_id: r.module_id, count: Number(r.n) })),
+      item_count: items.reduce((sum, r) => sum + Number(r.n), 0),
+      material_count: Number(materials),
+      shares,
+      folder_path: project.folder_path || null
+    };
+  }
+
+  async function requireDeletable(conn, req) {
+    const loaded = await requireProject(conn, req, 'manage');
+    if ((await findTemplateId(conn)) === Number(loaded.project.id)) throw new HttpError(409, 'The Project template cannot be deleted');
+    await refuseIfPersonal(conn, loaded.project.id, 'delete');
+    return loaded;
+  }
+
+  // GET /projects/:id/delete-preview - what deleting would remove. Owner, administrators, developers.
+  router.get('/projects/:id/delete-preview', auth, route(pool, async (req, res, conn) => {
+    const { project, members } = await requireDeletable(conn, req);
+    res.json(await deletionSummary(conn, project, members, await loadPeople(coreApi)));
+  }));
+
+  // POST /projects/:id/delete { confirm_number } - delete the project for good. Owner,
+  // administrators, developers; confirm_number must be the project's number (e.g. P-0012).
+  // Removed: the project, its shares, its list of items and its links to proteins,
+  // complexes and ligands. Kept: the records themselves (materials), every module's own
+  // data and files, the project's folder and all raw data (Science never deletes files),
+  // and the project's history in science_project_log.
+  router.post('/projects/:id/delete', auth, route(pool, async (req, res, conn) => {
+    const { project, members } = await requireDeletable(conn, req);
+    const typed = String((req.body || {}).confirm_number || '').trim().toUpperCase();
+    if (!typed || typed !== String(project.number || '').toUpperCase()) {
+      throw new HttpError(400, `Type the project number (${project.number}) to confirm`);
+    }
+    const summary = await deletionSummary(conn, project, members, await loadPeople(coreApi));
+    await inTransaction(conn, async () => {
+      await logChange(conn, project, req.user.id, 'deleted', { detail: summary });
+      await conn.query('DELETE FROM science_projects WHERE id = ?', [project.id]);
+    });
+    res.json({ success: true, deleted: summary });
+  }));
+
+  // POST /projects/:id/personal - the owner makes this project their own ALL place:
+  // renamed "ALL", and from then on it cannot be shared, handed over, archived or
+  // deleted. One per person; only a project that is shared with nobody.
+  router.post('/projects/:id/personal', auth, route(pool, async (req, res, conn) => {
+    const { project, members } = await requireProject(conn, req, 'manage');
+    // ALL is for the user only (01/12/2026): offered to administrators and developers, on a project they own.
+    if (Number(project.owner_user_id) !== Number(req.user.id) || !isStaff(req.user)) throw new HttpError(403, 'Only its owner, as an administrator or developer, can make a project their ALL place');
+    if ((await findTemplateId(conn)) === Number(project.id)) throw new HttpError(409, 'The Project template cannot be an ALL place');
+    if (project.archived) throw new HttpError(409, 'Restore the project from the archive first');
+    if (members.length || project.everyone_access) throw new HttpError(409, 'Remove all its shares first: an ALL place is for you only');
+    if ((await personalProjectOf(conn, req.user.id)) !== null) throw new HttpError(409, 'You already have an ALL place');
+    await inTransaction(conn, async () => {
+      await conn.query('INSERT INTO science_personal_projects (user_id, project_id) VALUES (?, ?)', [req.user.id, project.id]);
+      await conn.query("UPDATE science_projects SET title = 'ALL' WHERE id = ?", [project.id]);
+      await logChange(conn, { ...project, title: 'ALL' }, req.user.id, 'marked_all', { oldValue: project.title === 'ALL' ? null : project.title });
+    });
     res.json({ success: true });
   }));
 

@@ -1,0 +1,62 @@
+// Deleting a project for good: owner, administrators and developers. Says first
+// what goes and what stays, and asks for the project number to be typed.
+import React, { useState } from 'react';
+import { ui, errorText } from '../lib/ui';
+
+function DeletePanel({ coreApi, project, onDeleted }) {
+  const { api } = coreApi;
+  const [preview, setPreview] = useState(null);
+  const [typed, setTyped] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  function open() {
+    setBusy(true);
+    setError('');
+    api.get(`/science/projects/${project.id}/delete-preview`)
+      .then((res) => { setPreview(res.data); setTyped(''); })
+      .catch((err) => setError(errorText(err)))
+      .finally(() => setBusy(false));
+  }
+
+  function remove() {
+    setBusy(true);
+    setError('');
+    api.post(`/science/projects/${project.id}/delete`, { confirm_number: typed.trim() })
+      .then(() => onDeleted())
+      .catch((err) => { setError(errorText(err)); setBusy(false); });
+  }
+
+  const matches = typed.trim().toUpperCase() === String(project.number || '').toUpperCase();
+  return (
+    <div style={{ marginTop: '28px', borderTop: '1px solid #eee', paddingTop: '12px' }}>
+      {error && <div style={ui.error}>{error}</div>}
+      {preview === null ? (
+        <button style={ui.button('#dc3545')} disabled={busy} onClick={open}>Delete project...</button>
+      ) : (
+        <div style={{ ...ui.wrapper, padding: '12px', borderColor: '#dc3545' }}>
+          <strong style={{ fontSize: '13px', color: '#dc3545' }}>Delete {preview.number} &middot; {preview.title} for good</strong>
+          <p style={{ fontSize: '13px', margin: '8px 0 4px' }}>This removes, and cannot be undone:</p>
+          <ul style={{ fontSize: '13px', margin: '0 0 8px 18px', padding: 0 }}>
+            <li>the project itself, so nobody can open or choose it any more, in Science or any other module;</li>
+            <li>its sharing ({preview.shares.length ? preview.shares.map((s) => s.label).join(', ') : 'shared with nobody'});</li>
+            <li>its list of items ({preview.item_count ? preview.items_by_module.map((m) => `${m.count} from ${m.module_id}`).join(', ') : 'none'});</li>
+            <li>its links to {preview.material_count} protein, complex and ligand record{preview.material_count === 1 ? '' : 's'} (the records themselves stay).</li>
+          </ul>
+          <p style={{ fontSize: '13px', margin: '0 0 8px' }}>
+            Nothing else is deleted: each module keeps its own data and files (for example CryoEM exports or Moorhen sessions), which then belong to no project;
+            no file or folder is touched{preview.folder_path ? ` (the folder ${preview.folder_path} stays)` : ''}; raw data is never deleted. The project's history is kept.
+          </p>
+          <label style={ui.label}>Type the project number ({preview.number}) to confirm</label>
+          <input style={ui.input} value={typed} onChange={(e) => setTyped(e.target.value)} placeholder={preview.number} />
+          <div style={{ marginTop: '10px' }}>
+            <button style={ui.button('#dc3545')} disabled={busy || !matches} onClick={remove}>{busy ? 'Deleting...' : 'Delete for good'}</button>
+            <button style={{ ...ui.button('#6c757d'), marginLeft: '6px' }} disabled={busy} onClick={() => setPreview(null)}>Cancel</button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export default DeletePanel;

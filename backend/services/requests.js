@@ -135,7 +135,7 @@ async function decideRequest(conn, coreApi, approver, id, { approve, note }, peo
       const requester = people.usersById.get(Number(request.requester_user_id));
       if (!requester || requester.account_type === 'no_login') throw new HttpError(409, 'The person who asked no longer has an account');
       const made = await insertProject(conn, coreApi, {
-        title: request.title, description: request.description, ownerId: Number(requester.id), createdBy: approver.id
+        title: request.title, description: request.description, ownerId: Number(requester.id), createdBy: approver.id, via: `request ${request.id}`
       });
       projectId = made.id;
     }

@@ -5,9 +5,11 @@
 // registration.
 const { HttpError, parseId } = require('./http');
 const { isStaff, resolveAccess } = require('./access');
-const { describeUser } = require('./people');
+const { describeUser, userLabel } = require('./people');
 const { insertProject, parseProject, getProjectSummary } = require('./projects');
 const { findTemplateId } = require('./template');
+const { logChange } = require('./projectLog');
+const { refuseIfPersonal } = require('./personal');
 
 const MAX_GRANTS = 200;
 
@@ -68,21 +70,29 @@ async function applyAssignment(conn, coreApi, approver, targetUserId, body, peop
   let granted = 0;
   try {
     for (const g of wanted) {
-      const rows = await conn.query('SELECT id, owner_user_id, archived FROM science_projects WHERE id = ? FOR UPDATE', [g.projectId]);
+      const rows = await conn.query('SELECT id, number, title, owner_user_id, archived FROM science_projects WHERE id = ? FOR UPDATE', [g.projectId]);
       if (!rows.length) throw new HttpError(404, `Project ${g.projectId} not found`);
       if (g.projectId === templateId) throw new HttpError(400, 'The Project template is already shared with everyone');
       if (rows[0].archived) throw new HttpError(400, `Project ${g.projectId} is archived`);
       if (Number(rows[0].owner_user_id) === Number(target.id)) continue;
+      await refuseIfPersonal(conn, g.projectId, 'share');
+      const before = await conn.query("SELECT access FROM science_project_members WHERE project_id = ? AND member_type = 'user' AND member_id = ?", [g.projectId, target.id]);
       await conn.query(
         `INSERT INTO science_project_members (project_id, member_type, member_id, access, added_by) VALUES (?, 'user', ?, ?, ?)
          ON DUPLICATE KEY UPDATE access = VALUES(access)`,
         [g.projectId, target.id, g.access, approver.id]
       );
       await conn.query('UPDATE science_projects SET updated_at = CURRENT_TIMESTAMP WHERE id = ?', [g.projectId]);
+      const was = before.length ? before[0].access : null;
+      if (was !== g.access) {
+        await logChange(conn, rows[0], approver.id, was ? 'access_changed' : 'shared', {
+          targetType: 'user', targetId: target.id, targetLabel: userLabel(target), oldValue: was, newValue: g.access
+        });
+      }
       granted += 1;
     }
     if (fields) {
-      createdId = (await insertProject(conn, coreApi, { ...fields, ownerId: Number(target.id), createdBy: approver.id })).id;
+      createdId = (await insertProject(conn, coreApi, { ...fields, ownerId: Number(target.id), createdBy: approver.id, via: 'registration approval' })).id;
     }
     await conn.commit();
   } catch (err) {

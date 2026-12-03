@@ -1,7 +1,11 @@
-// One project: overview, the items other modules registered, linked materials, sharing.
+// One project: overview (with delete), the items other modules registered, linked
+// materials, sharing, and its history (owner, administrators and developers).
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import SharingPanel from './SharingPanel';
+import HistoryPanel from './HistoryPanel';
+import DeletePanel from './DeletePanel';
+import { formatDateTime } from '../lib/dates';
 import ProjectMaterialsPanel from './ProjectMaterialsPanel';
 import { ui, ACCESS_COLORS, ACCESS_LABELS, errorText } from '../lib/ui';
 import { usePageStateSafe } from '../lib/usePageStateSafe';
@@ -12,7 +16,8 @@ const SUBTABS = [
   ['overview', 'Overview'],
   ['items', 'Items'],
   ['materials', 'Proteins, complexes & ligands'],
-  ['sharing', 'Sharing']
+  ['sharing', 'Sharing'],
+  ['history', 'History']
 ];
 
 // One registered item. A module the viewer can't use is listed greyed out and can't be opened.
@@ -33,7 +38,7 @@ function ItemRow({ coreApi, item }) {
       </td>
       <td style={ui.td}>{item.status || ''}</td>
       <td style={ui.td}>{item.created_by_label}</td>
-      <td style={ui.td}>{item.updated_at ? new Date(item.updated_at).toLocaleString() : ''}</td>
+      <td style={ui.td}>{formatDateTime(coreApi, item.updated_at)}</td>
     </tr>
   );
 }
@@ -67,12 +72,22 @@ function ItemsPanel({ coreApi, project }) {
   );
 }
 
-function OverviewPanel({ coreApi, project, reload }) {
+function OverviewPanel({ coreApi, project, reload, onDeleted }) {
   const { api } = coreApi;
   const [draft, setDraft, resetDraft] = usePageStateSafe(coreApi, `science.project:${project.id}.editDraft`, null,
     (d) => d === null || (d && typeof d.title === 'string' && typeof d.description === 'string'));
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
+
+  function markAll() {
+    if (!window.confirm(`Make ${project.number} your ALL place? It will be renamed "ALL", and it can then not be shared, handed over, archived or deleted.`)) return;
+    setSaving(true);
+    setError('');
+    api.post(`/science/projects/${project.id}/personal`)
+      .then(() => { projectsChanged(coreApi); reload(); })
+      .catch((err) => setError(errorText(err)))
+      .finally(() => setSaving(false));
+  }
 
   function save(body, done) {
     setSaving(true);
@@ -91,11 +106,15 @@ function OverviewPanel({ coreApi, project, reload }) {
           <h3 style={{ margin: '0 0 8px' }}>{project.title}</h3>
           <div style={{ whiteSpace: 'pre-wrap', fontSize: '13px', marginBottom: '12px' }}>{project.description || <span style={{ color: '#999', fontStyle: 'italic' }}>No description.</span>}</div>
           {project.can_manage && <button style={ui.button()} onClick={() => setDraft({ title: project.title, description: project.description || '' })}>Edit</button>}
-          {project.can_manage && (
+          {project.can_manage && !project.is_personal && (
             <button style={{ ...ui.button(project.archived ? '#28a745' : '#6c757d'), marginLeft: '6px' }} disabled={saving} onClick={() => save({ archived: !project.archived })}>
               {project.archived ? 'Restore from archive' : 'Archive'}
             </button>
           )}
+          {project.can_mark_personal && (
+            <button style={{ ...ui.button('#6f42c1'), marginLeft: '6px' }} disabled={saving} onClick={markAll}>Make this my ALL place</button>
+          )}
+          {project.is_personal && <div style={{ ...ui.hint, display: 'block', marginTop: '10px' }}>This is an ALL place: it is for its owner only, and cannot be shared, handed over, archived or deleted.</div>}
         </div>
       ) : (
         <div>
@@ -115,12 +134,13 @@ function OverviewPanel({ coreApi, project, reload }) {
             ['Number', project.number],
             ['Owner', project.owner.label],
             ['Folder', project.folder_path || 'Not set (the administrator has not configured a data folder)'],
-            ['Created', project.created_at ? new Date(project.created_at).toLocaleString() : '']
+            ['Created', formatDateTime(coreApi, project.created_at)]
           ].map(([k, v]) => (
             <tr key={k}><td style={{ ...ui.td, color: '#666', width: '120px' }}>{k}</td><td style={ui.td}>{v}</td></tr>
           ))}
         </tbody>
       </table>
+      {project.can_delete && <DeletePanel coreApi={coreApi} project={project} onDeleted={onDeleted} />}
     </div>
   );
 }
@@ -146,6 +166,11 @@ function ProjectPage({ coreApi, projectId, onBack }) {
   }, [api, projectId]);
   useEffect(load, [load]);
 
+  // The History tab is for those who manage the project; a saved choice falls back quietly.
+  const tabs = SUBTABS.filter(([key]) => key !== 'history' || (project && project.can_manage));
+  const shown = tabs.some(([key]) => key === tab) ? tab : 'overview';
+  const deleted = () => { projectsChanged(coreApi); onBackRef.current(); };
+
   if (error) return <div><button style={ui.linkButton} onClick={onBack}>&larr; Projects</button><div style={ui.error}>{error}</div></div>;
   if (!project) return <div style={ui.loading}>Loading...</div>;
 
@@ -161,12 +186,13 @@ function ProjectPage({ coreApi, projectId, onBack }) {
         {!project.can_write && <div style={ui.hint}>You can view this project but not add to it.</div>}
       </div>
       <div style={{ ...ui.tabBar, marginBottom: '16px' }}>
-        {SUBTABS.map(([key, label]) => <div key={key} style={ui.tab(tab === key)} onClick={() => setTab(key)}>{label}</div>)}
+        {tabs.map(([key, label]) => <div key={key} style={ui.tab(shown === key)} onClick={() => setTab(key)}>{label}</div>)}
       </div>
-      {tab === 'overview' && <OverviewPanel coreApi={coreApi} project={project} reload={load} />}
-      {tab === 'items' && <ItemsPanel coreApi={coreApi} project={project} />}
-      {tab === 'materials' && <ProjectMaterialsPanel coreApi={coreApi} project={project} reload={load} />}
-      {tab === 'sharing' && <SharingPanel coreApi={coreApi} project={project} reload={load} />}
+      {shown === 'overview' && <OverviewPanel coreApi={coreApi} project={project} reload={load} onDeleted={deleted} />}
+      {shown === 'items' && <ItemsPanel coreApi={coreApi} project={project} />}
+      {shown === 'materials' && <ProjectMaterialsPanel coreApi={coreApi} project={project} reload={load} />}
+      {shown === 'sharing' && <SharingPanel coreApi={coreApi} project={project} reload={load} />}
+      {shown === 'history' && <HistoryPanel coreApi={coreApi} project={project} />}
     </div>
   );
 }
