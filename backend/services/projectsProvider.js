@@ -11,7 +11,7 @@ const { loadProjectAccess, listProjects, getProjectSummary, createProject } = re
 const { ensureTemplateQuietly, findTemplateId } = require('./template');
 const { itemsLimitedTo } = require('./access');
 const { listItems } = require('./items');
-const { SCIENCE_LINK, projectStatus, requireMayCreate } = require('./membership');
+const { SCIENCE_LINK, projectStatus, requireMayCreate, createsDirectly } = require('./membership');
 const requests = require('./requests');
 const { assignmentOptions, applyAssignment } = require('./assignment');
 const { isApprover, coreMayCreate } = require('./coreExtras');
@@ -53,6 +53,20 @@ function createServerProjectsProvider(coreApi) {
     // someone core refuses too (no project yet), and does the whole job on an older core.
     canCreate: (user) =>
       withConnection(async (conn) => (await projectStatus(conn, user, await loadPeople(coreApi))).can_create),
+
+    // Core 0.1.271 on: may this person create a project directly, with no project yet,
+    // no request and whatever core's setting says? Science keeps the one list (PI and
+    // staff-level positions and roles, membership.js); core asks here instead of its
+    // own rule. Never throws: false when people cannot be read. An older core ignores it.
+    createsDirectly: async (user) => {
+      try {
+        const people = await loadPeople(coreApi);
+        return createsDirectly(user, people.usersById.get(Number(user && user.id)));
+      } catch (err) {
+        console.warn(`[science] could not tell whether a user creates projects directly: ${err.message}`);
+        return false;
+      }
+    },
 
     // The rest is for core 0.1.227 on: its project tabs, its "no project yet"
     // state and its registration approval screen. Each throws an error with a

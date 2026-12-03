@@ -59,6 +59,27 @@ test('projectStatus: a PI with no project may create even when core says no; oth
   assert.deepEqual([unset.can_create, unset.can_request], [false, true]);
 });
 
+test('provider createsDirectly answers core with the same list, and false when people cannot be read', async () => {
+  const { createServerProjectsProvider } = require('../services/projectsProvider');
+  const core = (users) => ({ pool: null, listUsers: async () => users, listGroups: async () => [] });
+  const user = { id: 1, roles: ['facility_user'] };
+  const ask = (users) => createServerProjectsProvider(core(users)).createsDirectly(user);
+  assert.equal(await ask([person(1, { job_position: 'PI' })]), true);
+  assert.equal(await ask([person(1, { job_position: 'SSO' })]), true);
+  assert.equal(await ask([person(1, { job_position: 'PhD student' })]), false);
+  assert.equal(await ask([person(1, { job_position: null })]), false);
+  assert.equal(await ask([]), false); // not listed by core
+  assert.equal(await createServerProjectsProvider(core([])).createsDirectly({ id: 1, roles: ['facility_manager'] }), true);
+  const broken = { pool: null, listUsers: async () => { throw new Error('down'); }, listGroups: async () => [] };
+  const warn = console.warn;
+  console.warn = () => {};
+  try {
+    assert.equal(await createServerProjectsProvider(broken).createsDirectly(user), false);
+  } finally {
+    console.warn = warn;
+  }
+});
+
 test('hasWorkProject: ownership or a write share, never the template', () => {
   const me = person(1);
   const none = new Map();
