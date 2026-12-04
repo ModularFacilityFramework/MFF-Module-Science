@@ -3,6 +3,7 @@
 // form's draft (kept per user), and is sent with "Create".
 import React, { useEffect, useMemo, useState } from 'react';
 import { ui, errorText } from '../lib/ui';
+import { Tip } from '../lib/help';
 import { useSortedRowsSafe, sortHeaders } from '../lib/sorting';
 
 const TYPE_LABELS = { user: 'User', group: 'Group' };
@@ -49,7 +50,7 @@ function ShareChooser({ coreApi, ownerId, shares, onChange }) {
 
   return (
     <div>
-      <label style={ui.label}>Share with (optional; you can change this later on the project's Sharing tab)</label>
+      <label style={ui.label}>Share with (optional; you can change this later on the project's Sharing tab) <Tip coreApi={coreApi} tipKey="projects.share_with" /></label>
       {error && <div style={ui.error}>{error}</div>}
       {shares.length === 0 ? (
         <div style={ui.meta}>Nobody yet: only you{' '}(and administrators and developers) will see it.</div>

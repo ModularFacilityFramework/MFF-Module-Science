@@ -8,6 +8,7 @@ import DeletePanel from './DeletePanel';
 import { formatDateTime } from '../lib/dates';
 import ProjectMaterialsPanel from './ProjectMaterialsPanel';
 import { ui, ACCESS_COLORS, ACCESS_LABELS, errorText } from '../lib/ui';
+import { Help, Tip } from '../lib/help';
 import { usePageStateSafe } from '../lib/usePageStateSafe';
 import { projectsChanged } from '../lib/projectsChanged';
 import { useSortedRowsSafe, sortHeaders } from '../lib/sorting';
@@ -19,6 +20,8 @@ const SUBTABS = [
   ['sharing', 'Sharing'],
   ['history', 'History']
 ];
+// The section of the help page (docs/help/science/science.md) for each sub-tab.
+const HELP_ANCHOR = { overview: 'overview', items: 'items', materials: 'project-materials', sharing: 'sharing', history: 'history' };
 
 // One registered item. A module the viewer can't use is listed greyed out and can't be opened.
 function ItemRow({ coreApi, item }) {
@@ -43,7 +46,7 @@ function ItemRow({ coreApi, item }) {
   );
 }
 
-const ITEM_HEADERS = [['module_id', 'Module'], ['item_type', 'Type'], ['title', 'Title'], ['status', 'Status'], ['created_by_label', 'Created by'], ['updated_at', 'Updated']];
+const ITEM_HEADERS = [['module_id', 'Module'], ['item_type', 'Type'], ['title', 'Title'], ['status', 'Status', 'items.status'], ['created_by_label', 'Created by'], ['updated_at', 'Updated']];
 const ITEM_COLUMNS = {
   module_id: { type: 'text' },
   item_type: { type: 'text' },
@@ -136,7 +139,7 @@ function OverviewPanel({ coreApi, project, reload, onDeleted }) {
             ['Folder', project.folder_path || 'Not set (the administrator has not configured a data folder)'],
             ['Created', formatDateTime(coreApi, project.created_at)]
           ].map(([k, v]) => (
-            <tr key={k}><td style={{ ...ui.td, color: 'var(--ink-muted)', width: '120px' }}>{k}</td><td style={ui.td}>{v}</td></tr>
+            <tr key={k}><td style={{ ...ui.td, color: 'var(--ink-muted)', width: '120px' }}>{k === 'Folder' ? <Tip coreApi={coreApi} tipKey="project.folder">{k}</Tip> : k === 'Number' ? <Tip coreApi={coreApi} tipKey="project_number">{k}</Tip> : k}</td><td style={ui.td}>{v}</td></tr>
           ))}
         </tbody>
       </table>
@@ -187,6 +190,7 @@ function ProjectPage({ coreApi, projectId, onBack }) {
       </div>
       <div style={{ ...ui.tabBar, marginBottom: '10px' }}>
         {tabs.map(([key, label]) => <div key={key} style={ui.tab(shown === key)} onClick={() => setTab(key)}>{label}</div>)}
+        <div style={{ marginLeft: 'auto', alignSelf: 'center', padding: '0 8px' }}><Help coreApi={coreApi} anchor={HELP_ANCHOR[shown]} label={(tabs.find(([key]) => key === shown) || [])[1]} /></div>
       </div>
       {shown === 'overview' && <OverviewPanel coreApi={coreApi} project={project} reload={load} onDeleted={deleted} />}
       {shown === 'items' && <ItemsPanel coreApi={coreApi} project={project} />}

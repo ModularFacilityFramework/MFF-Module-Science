@@ -8,6 +8,7 @@ import ProjectsTab from './ProjectsTab';
 import MaterialsTab from './MaterialsTab';
 import RequestsTab from './RequestsTab';
 import { ui } from '../lib/ui';
+import { Help } from '../lib/help';
 import { usePageStateSafe } from '../lib/usePageStateSafe';
 
 const TABS = [
@@ -16,6 +17,8 @@ const TABS = [
   { key: 'requests', label: 'Project requests', component: RequestsTab }
 ];
 const TAB_KEYS = TABS.map((t) => t.key);
+// The section of the help page (docs/help/science/science.md) for each tab.
+const HELP_ANCHOR = { projects: 'projects', materials: 'materials', requests: 'requests' };
 
 // May this user decide project requests? Core's per-page access to the module's
 // "project_approvals" page: administrators, developers and whoever is granted it.
@@ -75,6 +78,7 @@ function Dashboard({ coreApi }) {
             {tab.label}{tab.key === 'requests' && isApprover && waitingForApprover > 0 && <span style={ui.chip('warn')}>{waitingForApprover}</span>}
           </div>
         ))}
+        <div style={{ marginLeft: 'auto', alignSelf: 'center', padding: '0 8px' }}><Help coreApi={coreApi} anchor={HELP_ANCHOR[current.key]} label={current.label} /></div>
       </div>
       <div style={ui.panel}>
         {current.key !== 'requests' && <Notices info={info} isApprover={isApprover} waitingForApprover={waitingForApprover} open={() => setActiveTab('requests')} />}

@@ -4,6 +4,7 @@
 // backend enforces it, the controls are just hidden for everyone else.
 import React, { useEffect, useMemo, useState } from 'react';
 import { ui, ACCESS_COLORS, ACCESS_LABELS, errorText } from '../lib/ui';
+import { Tip } from '../lib/help';
 import { usePageStateSafe } from '../lib/usePageStateSafe';
 import { projectsChanged } from '../lib/projectsChanged';
 import { useSortedRowsSafe, sortHeaders } from '../lib/sorting';
@@ -125,7 +126,7 @@ function SharingPanel({ coreApi, project, reload }) {
 
       {project.can_manage && !project.is_personal && (
         <div style={{ marginTop: '16px' }}>
-          <strong style={{ fontSize: '13px' }}>Share with</strong>
+          <strong style={{ fontSize: '13px' }}>Share with</strong> <Tip coreApi={coreApi} tipKey="sharing.level" anchor="sharing" />
           <div style={{ ...ui.toolbar, marginTop: '8px' }}>
             <select style={ui.input} value={type} onChange={(e) => { setType(e.target.value); setPick(''); }}>
               <option value="user">A user</option>
@@ -147,7 +148,7 @@ function SharingPanel({ coreApi, project, reload }) {
           </div>
 
           <div style={{ marginTop: '16px' }}>
-            <strong style={{ fontSize: '13px' }}>Hand the project over</strong>
+            <strong style={{ fontSize: '13px' }}>Hand the project over</strong> <Tip coreApi={coreApi} tipKey="sharing.hand_over" anchor="sharing" />
             <div style={{ ...ui.toolbar, marginTop: '8px' }}>
               <select style={{ ...ui.input, minWidth: '240px' }} value={newOwner} onChange={(e) => setNewOwner(e.target.value)}>
                 <option value="">New owner...</option>

@@ -4,6 +4,7 @@
 // projects, so others create their own record.
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { ui, errorText } from '../lib/ui';
+import { Tip } from '../lib/help';
 import { usePageStateSafe } from '../lib/usePageStateSafe';
 import { useSortedRowsSafe, sortHeaders } from '../lib/sorting';
 import { KIND_LABELS } from './ProjectMaterialsPanel';
@@ -11,7 +12,7 @@ import { KIND_LABELS } from './ProjectMaterialsPanel';
 const KINDS = ['protein', 'complex', 'ligand'];
 const SCOPES = [['visible', 'All I can see'], ['mine', 'Mine'], ['public', 'Public']];
 const EMPTY = { id: null, kind: 'protein', name: '', description: '', sequence: '', uniprot_id: '', smiles: '', visibility: 'private' };
-const HEADERS = [['kind', 'Kind'], ['name', 'Name'], ['uniprot_id', 'UniProt'], ['owner_label', 'Owner'], ['visibility', 'Visibility'], ['project_count', 'In projects']];
+const HEADERS = [['kind', 'Kind', 'materials.kind'], ['name', 'Name'], ['uniprot_id', 'UniProt', 'materials.uniprot_id'], ['owner_label', 'Owner'], ['visibility', 'Visibility', 'materials.visibility'], ['project_count', 'In projects', 'materials.in_projects']];
 const COLUMNS = {
   kind: { value: (m) => KIND_LABELS[m.kind], type: 'text' },
   name: { type: 'text' },
@@ -22,14 +23,14 @@ const COLUMNS = {
 };
 const validForm = (f) => f === null || (f && typeof f === 'object' && KINDS.includes(f.kind) && typeof f.name === 'string');
 
-function MaterialForm({ form, setForm, onSave, onCancel, saving }) {
+function MaterialForm({ coreApi, form, setForm, onSave, onCancel, saving }) {
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
   return (
     <div style={{ ...ui.wrapper, padding: '12px', marginBottom: '16px', overflow: 'visible' }}>
       <strong style={{ fontSize: '13px' }}>{form.id ? 'Edit' : 'New'} {KIND_LABELS[form.kind].toLowerCase()}</strong>
       {!form.id && (
         <div>
-          <label style={ui.label}>Kind</label>
+          <label style={ui.label}>Kind <Tip coreApi={coreApi} tipKey="materials.kind" /></label>
           <select style={ui.input} value={form.kind} onChange={set('kind')}>{KINDS.map((k) => <option key={k} value={k}>{KIND_LABELS[k]}</option>)}</select>
         </div>
       )}
@@ -37,25 +38,25 @@ function MaterialForm({ form, setForm, onSave, onCancel, saving }) {
       <input style={{ ...ui.input, width: '100%', boxSizing: 'border-box' }} maxLength={255} value={form.name} onChange={set('name')} />
       {form.kind === 'protein' && (
         <div>
-          <label style={ui.label}>UniProt ID (optional)</label>
+          <label style={ui.label}>UniProt ID (optional) <Tip coreApi={coreApi} tipKey="materials.uniprot_id" /></label>
           <input style={ui.input} maxLength={40} value={form.uniprot_id} onChange={set('uniprot_id')} />
         </div>
       )}
       {form.kind !== 'ligand' && (
         <div>
-          <label style={ui.label}>Sequence (optional)</label>
+          <label style={ui.label}>Sequence (optional) <Tip coreApi={coreApi} tipKey="materials.sequence" /></label>
           <textarea style={{ ...ui.textarea, fontFamily: 'monospace' }} rows={4} value={form.sequence} onChange={set('sequence')} />
         </div>
       )}
       {form.kind === 'ligand' && (
         <div>
-          <label style={ui.label}>SMILES (optional)</label>
+          <label style={ui.label}>SMILES (optional) <Tip coreApi={coreApi} tipKey="materials.smiles" /></label>
           <input style={{ ...ui.input, width: '100%', boxSizing: 'border-box', fontFamily: 'monospace' }} value={form.smiles} onChange={set('smiles')} />
         </div>
       )}
       <label style={ui.label}>Description (optional){form.kind === 'complex' ? ' - e.g. which components it is made of' : ''}</label>
       <textarea style={ui.textarea} rows={3} value={form.description} onChange={set('description')} />
-      <label style={ui.label}>Visibility</label>
+      <label style={ui.label}>Visibility <Tip coreApi={coreApi} tipKey="materials.visibility" /></label>
       <select style={ui.input} value={form.visibility} onChange={set('visibility')}>
         <option value="private">Private - only usable in my own projects</option>
         <option value="public">Public - others can find it and use it in their projects</option>
@@ -136,7 +137,7 @@ function MaterialsTab({ coreApi }) {
         {form === null && <button style={ui.button()} onClick={() => setForm({ ...EMPTY, kind: kind === 'all' ? 'protein' : kind })}>+ New record</button>}
       </div>
 
-      {form !== null && <MaterialForm form={form} setForm={setForm} onSave={save} onCancel={resetForm} saving={saving} />}
+      {form !== null && <MaterialForm coreApi={coreApi} form={form} setForm={setForm} onSave={save} onCancel={resetForm} saving={saving} />}
       {error && <div style={ui.error}>{error}</div>}
 
       {rows === null ? (

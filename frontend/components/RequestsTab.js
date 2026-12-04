@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { formatDateTime } from '../lib/dates';
 import { ui, errorText } from '../lib/ui';
+import { Tip } from '../lib/help';
 import { usePageStateSafe } from '../lib/usePageStateSafe';
 import { projectsChanged } from '../lib/projectsChanged';
 import { useSortedRowsSafe, sortHeaders } from '../lib/sorting';
@@ -25,7 +26,7 @@ const COLUMNS = {
   created_at: { type: 'date' },
   status: { value: (r) => STATUS_LABELS[r.status], type: 'text' }
 };
-const MINE_HEADERS = [['title', 'Request'], ['group_label', 'Group'], ['pi_label', 'PI'], ['created_at', 'Asked'], ['status', 'Status']];
+const MINE_HEADERS = [['title', 'Request'], ['group_label', 'Group', 'requests.group'], ['pi_label', 'PI', 'requests.pi'], ['created_at', 'Asked'], ['status', 'Status', 'requests.status']];
 const REVIEW_HEADERS = [['requester_label', 'Asked by'], ...MINE_HEADERS];
 
 function Title({ r }) {
@@ -72,23 +73,23 @@ function RequestForm({ coreApi, onSent }) {
   return (
     <div style={{ ...ui.wrapper, padding: '12px', marginBottom: '16px', overflow: 'visible', maxWidth: '720px' }}>
       <strong style={{ fontSize: '13px' }}>Request a project</strong>
-      <label style={ui.label}>Title</label>
+      <label style={ui.label}>Title <Tip coreApi={coreApi} tipKey="requests.title" /></label>
       <input style={{ ...ui.input, width: '100%', boxSizing: 'border-box' }} maxLength={255} value={draft.title} onChange={(e) => set('title', e.target.value)} />
-      <label style={ui.label}>What is it for? (a few lines)</label>
+      <label style={ui.label}>What is it for? (a few lines) <Tip coreApi={coreApi} tipKey="requests.purpose" /></label>
       <textarea style={ui.textarea} rows={4} maxLength={2000} value={draft.description} onChange={(e) => set('description', e.target.value)} />
       {GroupPicker ? (
         // Core's picker draws its own "Group" label.
         <div style={{ marginTop: '8px' }}><GroupPicker value={draft.group_id} onChange={(id) => set('group_id', id)} /></div>
       ) : (
         <>
-          <label style={ui.label}>Group (optional)</label>
+          <label style={ui.label}>Group (optional) <Tip coreApi={coreApi} tipKey="requests.group" /></label>
           <select style={ui.input} value={draft.group_id || ''} onChange={(e) => set('group_id', Number(e.target.value) || null)}>
             <option value="">None</option>
             {options.groups.map((g) => <option key={g.id} value={g.id}>{g.label}</option>)}
           </select>
         </>
       )}
-      <label style={ui.label}>PI (optional)</label>
+      <label style={ui.label}>PI (optional) <Tip coreApi={coreApi} tipKey="requests.pi" /></label>
       <select style={{ ...ui.input, minWidth: '240px' }} value={draft.pi_user_id || ''} onChange={(e) => set('pi_user_id', Number(e.target.value) || null)}>
         <option value="">None</option>
         {options.pis.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}

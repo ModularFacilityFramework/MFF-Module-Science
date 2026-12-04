@@ -4,6 +4,7 @@ import ProjectPage from './ProjectPage';
 import ShareChooser, { validShares } from './ShareChooser';
 import { formatDateTime } from '../lib/dates';
 import { ui, ACCESS_COLORS, ACCESS_LABELS, errorText } from '../lib/ui';
+import { Tip } from '../lib/help';
 import { usePageStateSafe } from '../lib/usePageStateSafe';
 import { projectsChanged } from '../lib/projectsChanged';
 import { useSortedRowsSafe, sortHeaders } from '../lib/sorting';
@@ -13,7 +14,7 @@ const SCOPES = [
   ['mine', 'My projects'],
   ['shared', 'Shared with me']
 ];
-const HEADERS = [['number', 'Number'], ['title', 'Title'], ['owner_label', 'Owner'], ['item_count', 'Items'], ['updated_at', 'Updated'], ['access', 'Your access']];
+const HEADERS = [['number', 'Number', 'project_number'], ['title', 'Title'], ['owner_label', 'Owner'], ['item_count', 'Items', 'projects.items'], ['updated_at', 'Updated'], ['access', 'Your access', 'projects.your_access']];
 const COLUMNS = {
   number: { value: (p) => (p.is_personal ? '' : p.number), type: 'text' },
   title: { type: 'text' },
@@ -69,7 +70,7 @@ function ProjectList({ coreApi, onOpen, canCreate, refresh }) {
           {SCOPES.map(([k, label]) => <option key={k} value={k}>{label}</option>)}
         </select>
         <input style={{ ...ui.input, minWidth: '220px' }} placeholder="Search number, title or owner" value={search} onChange={(e) => setSearch(e.target.value)} />
-        <label style={ui.meta}><input type="checkbox" checked={archived} onChange={(e) => setArchived(e.target.checked)} /> Show archived</label>
+        <label style={ui.meta}><input type="checkbox" checked={archived} onChange={(e) => setArchived(e.target.checked)} /> Show archived <Tip coreApi={coreApi} tipKey="projects.show_archived" /></label>
         <span style={{ flex: 1 }} />
         {canCreate && draft === null && <button style={ui.button()} onClick={() => setDraft({ title: '', description: '', shares: [] })}>+ New project</button>}
       </div>
@@ -77,9 +78,9 @@ function ProjectList({ coreApi, onOpen, canCreate, refresh }) {
       {canCreate && draft !== null && (
         <div style={{ ...ui.wrapper, padding: '12px', marginBottom: '16px', overflow: 'visible' }}>
           <strong style={{ fontSize: '13px' }}>New project</strong>
-          <label style={ui.label}>Title</label>
+          <label style={ui.label}>Title <Tip coreApi={coreApi} tipKey="projects.title" /></label>
           <input style={{ ...ui.input, width: '100%', boxSizing: 'border-box' }} value={draft.title} maxLength={255} onChange={(e) => setDraft({ ...draft, title: e.target.value })} />
-          <label style={ui.label}>Description (optional)</label>
+          <label style={ui.label}>Description (optional) <Tip coreApi={coreApi} tipKey="projects.description" /></label>
           <textarea style={ui.textarea} rows={3} value={draft.description} onChange={(e) => setDraft({ ...draft, description: e.target.value })} />
           <ShareChooser coreApi={coreApi} ownerId={myId} shares={draft.shares || []} onChange={(shares) => setDraft({ ...draft, shares })} />
           <div style={{ marginTop: '10px' }}>
