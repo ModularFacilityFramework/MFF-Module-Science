@@ -8,6 +8,7 @@ const buildProjectRouter = require('./routes/projectRoutes');
 const buildMaterialRouter = require('./routes/materialRoutes');
 const buildRequestRouter = require('./routes/requestRoutes');
 const buildExternalRouter = require('./routes/externalRoutes');
+const buildServiceRouter = require('./routes/serviceRoutes');
 const { createServerProjectsProvider } = require('./services/projectsProvider');
 const { ensureTemplateQuietly } = require('./services/template');
 
@@ -31,6 +32,8 @@ module.exports = function register(coreApi) {
   router.use(buildMaterialRouter(moduleApi));
   router.use(buildRequestRouter(moduleApi));
   router.use(buildExternalRouter(moduleApi));
+  // Nucleo's calls with a core service token (manifest serviceRoutes, core 0.1.238 on).
+  router.use(buildServiceRouter(moduleApi));
   // Core serves projects to every signed-in user from this provider, so a member
   // without a Science grant can still use the picker. Older cores lack it.
   if (typeof coreApi.registerProjectsProvider === 'function') {

@@ -20,6 +20,8 @@ The `science` module of MFF (display name **Science**): research work per projec
 
 Look: core's layout of v0.1.275. Every colour is one of core's theme variables (`var(--brand)`, `var(--line)` ...), set in `frontend/lib/ui.js`, so dark mode works; no hex colours anywhere. Buttons are primary, secondary or danger (delete only). No page headings and no outer padding of its own (core pads the page). Its left-menu icon is "Sc". On an older core the variables do not exist and the pages show with the browser's plain colours.
 
+- **Nucleo's project list** (for CrystalEye's plate links): `POST /science/service/projects` `{user, app, quick, args}` -> `{rows: [{id, number, title, owner_label, access: owner|full|read, can_write, archived, is_template, is_personal}]}`, every project that MFF user may read, archived ones and the Project template included (CrystalEye filters). Only a core service token for service `nucleo` opens it (manifest `serviceRoutes`, path `/service`; `backend/routes/serviceRoutes.js`); a person's token is refused. Errors are `{error: {code, message}}`: 400 `bad_request`, 401 `unauthorized`, 404 `unknown_user` (no such account, or it cannot sign in). Needs core 0.1.301 or later for people without a Science grant (`findServiceUser` with `moduleAccess: false`); an older core refuses them. The token is issued on the server with core's `node App_backend/install/service-token.js issue --service nucleo --module science --out FILE`; no `.env` key.
+
 Every table sorts with core's shared helpers (two buttons per column, natural order, the choice saved per user; core 0.1.223 or later). The module has no sorting of its own for tables: use `frontend/lib/sorting.js` for any new one.
 
 Not built yet: sample declarations, BAG, shipments.
