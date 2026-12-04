@@ -15,7 +15,12 @@ const ACTIONS = {
   archived: 'Archived',
   restored: 'Restored from archive',
   deleted: 'Deleted the project',
-  marked_all: 'Made it their ALL place'
+  marked_all: 'Made it their ALL place',
+  sample_declared: 'Declared a sample',
+  sample_changed: 'Changed a sample declaration',
+  sample_removed: 'Deleted a sample declaration',
+  sample_moved_in: 'Moved a sample declaration here',
+  sample_moved_out: 'Moved a sample declaration to another project'
 };
 
 const cut = (v, max = 255) => (v === null || v === undefined ? null : String(v).slice(0, max));
@@ -46,6 +51,11 @@ function describeEntry(row) {
     case 'unshared': return `Removed access for ${t}${row.old_value ? ` (was ${level(row.old_value)})` : ''}`;
     case 'handed_over': return `Handed the project over to ${t}${row.old_value ? ` (owner was ${row.old_value})` : ''}`;
     case 'renamed': return `Renamed: ${row.old_value} -> ${row.new_value}`;
+    case 'sample_declared': return `Declared sample ${t}`;
+    case 'sample_changed': return `Changed sample declaration ${t}${row.old_value && row.old_value !== t ? ` (was ${row.old_value})` : ''}`;
+    case 'sample_removed': return `Deleted sample declaration ${t}`;
+    case 'sample_moved_in': return `Sample declaration ${t} moved here${row.old_value ? ` from ${row.old_value}` : ''}`;
+    case 'sample_moved_out': return `Sample declaration ${t} moved to ${row.new_value || 'another project'}`;
     case 'marked_all': return `Made it their ALL place${row.old_value ? ` (title was ${row.old_value})` : ''}`;
     default: return ACTIONS[row.action] || row.action;
   }

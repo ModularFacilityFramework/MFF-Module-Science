@@ -7,6 +7,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import ProjectsTab from './ProjectsTab';
 import MaterialsTab from './MaterialsTab';
 import RequestsTab from './RequestsTab';
+import SamplesPanel from './SamplesPanel';
 import { ui } from '../lib/ui';
 import { Help } from '../lib/help';
 import { usePageStateSafe } from '../lib/usePageStateSafe';
@@ -14,11 +15,12 @@ import { usePageStateSafe } from '../lib/usePageStateSafe';
 const TABS = [
   { key: 'projects', label: 'Projects', component: ProjectsTab },
   { key: 'materials', label: 'Materials', component: MaterialsTab },
+  { key: 'samples', label: 'Sample declarations', component: SamplesPanel },
   { key: 'requests', label: 'Project requests', component: RequestsTab }
 ];
 const TAB_KEYS = TABS.map((t) => t.key);
 // The section of the help page (docs/help/science/science.md) for each tab.
-const HELP_ANCHOR = { projects: 'projects', materials: 'materials', requests: 'requests' };
+const HELP_ANCHOR = { projects: 'projects', materials: 'materials', samples: 'samples', requests: 'requests' };
 
 // May this user decide project requests? Core's per-page access to the module's
 // "project_approvals" page: administrators, developers and whoever is granted it.

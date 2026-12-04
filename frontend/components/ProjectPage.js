@@ -7,6 +7,7 @@ import HistoryPanel from './HistoryPanel';
 import DeletePanel from './DeletePanel';
 import { formatDateTime } from '../lib/dates';
 import ProjectMaterialsPanel from './ProjectMaterialsPanel';
+import SamplesPanel from './SamplesPanel';
 import { ui, ACCESS_COLORS, ACCESS_LABELS, errorText } from '../lib/ui';
 import { Help, Tip } from '../lib/help';
 import { usePageStateSafe } from '../lib/usePageStateSafe';
@@ -17,11 +18,12 @@ const SUBTABS = [
   ['overview', 'Overview'],
   ['items', 'Items'],
   ['materials', 'Proteins, complexes & ligands'],
+  ['samples', 'Samples'],
   ['sharing', 'Sharing'],
   ['history', 'History']
 ];
 // The section of the help page (docs/help/science/science.md) for each sub-tab.
-const HELP_ANCHOR = { overview: 'overview', items: 'items', materials: 'project-materials', sharing: 'sharing', history: 'history' };
+const HELP_ANCHOR = { overview: 'overview', items: 'items', materials: 'project-materials', samples: 'project-samples', sharing: 'sharing', history: 'history' };
 
 // One registered item. A module the viewer can't use is listed greyed out and can't be opened.
 function ItemRow({ coreApi, item }) {
@@ -195,6 +197,7 @@ function ProjectPage({ coreApi, projectId, onBack }) {
       {shown === 'overview' && <OverviewPanel coreApi={coreApi} project={project} reload={load} onDeleted={deleted} />}
       {shown === 'items' && <ItemsPanel coreApi={coreApi} project={project} />}
       {shown === 'materials' && <ProjectMaterialsPanel coreApi={coreApi} project={project} reload={load} />}
+      {shown === 'samples' && <SamplesPanel coreApi={coreApi} projectId={project.id} canWrite={project.can_write && !project.archived && !project.is_template} />}
       {shown === 'sharing' && <SharingPanel coreApi={coreApi} project={project} reload={load} />}
       {shown === 'history' && <HistoryPanel coreApi={coreApi} project={project} />}
     </div>

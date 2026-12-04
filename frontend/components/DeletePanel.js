@@ -47,6 +47,7 @@ function DeletePanel({ coreApi, project, onDeleted }) {
           <p style={{ fontSize: '13px', margin: '0 0 8px' }}>
             Nothing else is deleted: each module keeps its own data and files (for example CryoEM exports or Moorhen sessions), which then belong to no project;
             no file or folder is touched{preview.folder_path ? ` (the folder ${preview.folder_path} stays)` : ''}; raw data is never deleted. The project's history is kept.
+            {preview.sample_count ? ` Its ${preview.sample_count} sample declaration${preview.sample_count === 1 ? ' is' : 's are'} kept, in no project: the people who made them or are named on them still see them.` : ''}
           </p>
           <label style={ui.label}>Type the project number ({preview.number}) to confirm <Tip coreApi={coreApi} tipKey="delete.confirm_number" anchor="delete" /> <Help coreApi={coreApi} anchor="delete" label="Deleting a project" /></label>
           <input style={ui.input} value={typed} onChange={(e) => setTyped(e.target.value)} placeholder={preview.number} />

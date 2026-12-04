@@ -295,6 +295,8 @@ module.exports = function buildRouter(coreApi) {
       [project.id]
     );
     const [{ n: materials }] = await conn.query('SELECT COUNT(*) AS n FROM science_project_materials WHERE project_id = ?', [project.id]);
+    // Sample declarations are kept, with no project (science_samples.project_id SET NULL).
+    const [{ n: samples }] = await conn.query('SELECT COUNT(*) AS n FROM science_samples WHERE project_id = ?', [project.id]);
     const shares = members.map((m) => ({ label: shareLabel(m, people), member_type: m.member_type, access: m.access }));
     if (project.everyone_access) shares.push({ label: everyoneLabel, member_type: 'everyone', access: project.everyone_access });
     return {
@@ -303,6 +305,7 @@ module.exports = function buildRouter(coreApi) {
       items_by_module: items.map((r) => ({ module_id: r.module_id, count: Number(r.n) })),
       item_count: items.reduce((sum, r) => sum + Number(r.n), 0),
       material_count: Number(materials),
+      sample_count: Number(samples),
       shares,
       folder_path: project.folder_path || null
     };
@@ -326,7 +329,7 @@ module.exports = function buildRouter(coreApi) {
   // Removed: the project, its shares, its list of items and its links to proteins,
   // complexes and ligands. Kept: the records themselves (materials), every module's own
   // data and files, the project's folder and all raw data (Science never deletes files),
-  // and the project's history in science_project_log.
+  // its sample declarations (then in no project), and the project's history in science_project_log.
   router.post('/projects/:id/delete', auth, route(pool, async (req, res, conn) => {
     const { project, members } = await requireDeletable(conn, req);
     const typed = String((req.body || {}).confirm_number || '').trim().toUpperCase();

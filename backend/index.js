@@ -9,6 +9,7 @@ const buildMaterialRouter = require('./routes/materialRoutes');
 const buildRequestRouter = require('./routes/requestRoutes');
 const buildExternalRouter = require('./routes/externalRoutes');
 const buildServiceRouter = require('./routes/serviceRoutes');
+const buildSampleRouter = require('./routes/sampleRoutes');
 const { createServerProjectsProvider } = require('./services/projectsProvider');
 const { ensureTemplateQuietly } = require('./services/template');
 
@@ -31,6 +32,7 @@ module.exports = function register(coreApi) {
   router.use(buildProjectRouter(moduleApi));
   router.use(buildMaterialRouter(moduleApi));
   router.use(buildRequestRouter(moduleApi));
+  router.use(buildSampleRouter(moduleApi));
   router.use(buildExternalRouter(moduleApi));
   // Nucleo's calls with a core service token (manifest serviceRoutes, core 0.1.238 on).
   router.use(buildServiceRouter(moduleApi));

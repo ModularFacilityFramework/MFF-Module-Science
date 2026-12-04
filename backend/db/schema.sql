@@ -182,3 +182,35 @@ CREATE TABLE IF NOT EXISTS science_personal_projects (
   UNIQUE KEY uq_personal_project (project_id),
   CONSTRAINT fk_science_personal_project FOREIGN KEY (project_id) REFERENCES science_projects(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- Sample declarations (ported from the old NUSBF app's "Sample Details", 04/12/2026):
+-- what a sample is, linked to a Science project, with its PIs and users.
+-- project_id is NULL once its project is deleted: the declaration is kept and then
+-- seen by its maker, the people named on it, administrators and developers.
+CREATE TABLE IF NOT EXISTS science_samples (
+  id BIGINT AUTO_INCREMENT PRIMARY KEY,
+  project_id BIGINT NULL,
+  sample_name VARCHAR(100) NOT NULL,
+  sample_function VARCHAR(255) NULL,
+  source_organism VARCHAR(255) NULL,
+  expression_organism VARCHAR(255) NULL,
+  created_by BIGINT NOT NULL,
+  updated_by BIGINT NULL,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  KEY idx_sample_project (project_id),
+  CONSTRAINT fk_science_samples_project FOREIGN KEY (project_id) REFERENCES science_projects(id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- The people named on a sample declaration: role 'pi' or 'user'. Information
+-- only: being named lets a person see the declaration, nothing more.
+-- user_id is a core user id (no foreign key: core's table).
+CREATE TABLE IF NOT EXISTS science_sample_people (
+  id BIGINT AUTO_INCREMENT PRIMARY KEY,
+  sample_id BIGINT NOT NULL,
+  user_id BIGINT NOT NULL,
+  role ENUM('pi','user') NOT NULL,
+  UNIQUE KEY uq_sample_person (sample_id, role, user_id),
+  KEY idx_sample_person_user (user_id),
+  CONSTRAINT fk_science_sample_people_sample FOREIGN KEY (sample_id) REFERENCES science_samples(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
