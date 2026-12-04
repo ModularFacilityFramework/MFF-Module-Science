@@ -49,7 +49,11 @@ function DeletePanel({ coreApi, project, onDeleted }) {
             no file or folder is touched{preview.folder_path ? ` (the folder ${preview.folder_path} stays)` : ''}; raw data is never deleted. The project's history is kept.
             {preview.sample_count ? ` Its ${preview.sample_count} sample declaration${preview.sample_count === 1 ? ' is' : 's are'} kept, in no project: the people who made them or are named on them still see them.` : ''}
           </p>
-          <label style={ui.label}>Type the project number ({preview.number}) to confirm <Tip coreApi={coreApi} tipKey="delete.confirm_number" anchor="delete" /> <Help coreApi={coreApi} anchor="delete" label="Deleting a project" /></label>
+          {/* HelpIcon is a button: kept outside the label (core's rule); HelpTip may sit inside. */}
+          <div style={{ display: 'flex', alignItems: 'baseline', gap: '6px' }}>
+            <label style={ui.label}>Type the project number ({preview.number}) to confirm <Tip coreApi={coreApi} tipKey="delete.confirm_number" anchor="delete" /></label>
+            <Help coreApi={coreApi} anchor="delete" label="Deleting a project" />
+          </div>
           <input style={ui.input} value={typed} onChange={(e) => setTyped(e.target.value)} placeholder={preview.number} />
           <div style={{ marginTop: '10px' }}>
             <button style={ui.button('danger')} disabled={busy || !matches} onClick={remove}>{busy ? 'Deleting...' : 'Delete for good'}</button>
