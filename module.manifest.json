@@ -1,7 +1,7 @@
 {
   "id": "science",
   "label": "Science",
-  "version": "0.1.27",
+  "version": "0.1.28",
   "tablePrefix": "science_",
   "mountPath": "/science",
   "backendEntry": "backend/index.js",
