@@ -16,9 +16,11 @@ const { requireMayCreate, removalImpact } = require('../services/membership');
 const { askCoreMayCreate } = require('../services/coreExtras');
 const { listItems } = require('../services/items');
 
+const { PAGES, pageAuth } = require('../services/pages');
+
 module.exports = function buildRouter(coreApi) {
   const router = express.Router();
-  const auth = coreApi.authenticateToken;
+  const auth = pageAuth(coreApi, PAGES.projects);
   const pool = coreApi.pool;
 
   async function requireProject(conn, req, need) {

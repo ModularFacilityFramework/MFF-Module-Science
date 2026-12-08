@@ -13,6 +13,7 @@ import { Help, Tip } from '../lib/help';
 import { usePageStateSafe } from '../lib/usePageStateSafe';
 import { projectsChanged } from '../lib/projectsChanged';
 import { useSortedRowsSafe, sortHeaders } from '../lib/sorting';
+import { usePageAccess, PAGES } from '../lib/access';
 
 const SUBTABS = [
   ['overview', 'Overview'],
@@ -23,6 +24,10 @@ const SUBTABS = [
   ['history', 'History']
 ];
 // The section of the help page (docs/help/science/science.md) for each sub-tab.
+// Read-only on core's Projects page: the project as seen, with every change switched off.
+// History stays visible to those who manage the project: it is reading.
+const readOnly = (p) => ({ ...p, can_write: false, can_manage: false, can_delete: false, can_mark_personal: false, page_read_only: true });
+
 const HELP_ANCHOR = { overview: 'overview', items: 'items', materials: 'project-materials', samples: 'project-samples', sharing: 'sharing', history: 'history' };
 
 // One registered item. A module the viewer can't use is listed greyed out and can't be opened.
@@ -152,6 +157,7 @@ function ProjectPage({ coreApi, projectId, onBack }) {
   const [project, setProject] = useState(null);
   const [error, setError] = useState('');
   const [tab, setTab] = usePageStateSafe(coreApi, 'science.project.tab', 'overview', SUBTABS.map((t) => t[0]));
+  const pageWrite = usePageAccess(coreApi).canWrite(PAGES.projects);
 
   // The parent passes a fresh onBack every render; keep it in a ref so it never retriggers the load.
   const onBackRef = useRef(onBack);
@@ -175,6 +181,7 @@ function ProjectPage({ coreApi, projectId, onBack }) {
 
   if (error) return <div><button style={ui.linkButton} onClick={onBack}>&larr; Projects</button><div style={ui.error}>{error}</div></div>;
   if (!project) return <div style={ui.loading}>Loading...</div>;
+  const shownProject = pageWrite ? project : readOnly(project);
 
   return (
     <div>
@@ -185,18 +192,18 @@ function ProjectPage({ coreApi, projectId, onBack }) {
           <span style={{ ...ui.chip(ACCESS_COLORS[project.access]), marginLeft: '10px' }}>{ACCESS_LABELS[project.access]}</span>
           {project.archived && <span style={ui.chip('muted')}>archived</span>}
         </div>
-        {!project.can_write && <div style={ui.hint}>You can view this project but not add to it.</div>}
+        {!shownProject.can_write && <div style={ui.hint}>{shownProject.page_read_only ? 'You have read-only access to Projects.' : 'You can view this project but not add to it.'}</div>}
       </div>
       <div style={{ ...ui.tabBar, marginBottom: '10px' }}>
         {tabs.map(([key, label]) => <div key={key} style={ui.tab(shown === key)} onClick={() => setTab(key)}>{label}</div>)}
         <div style={{ marginLeft: 'auto', alignSelf: 'center', padding: '0 8px' }}><Help coreApi={coreApi} anchor={HELP_ANCHOR[shown]} label={(tabs.find(([key]) => key === shown) || [])[1]} /></div>
       </div>
-      {shown === 'overview' && <OverviewPanel coreApi={coreApi} project={project} reload={load} onDeleted={deleted} />}
-      {shown === 'items' && <ItemsPanel coreApi={coreApi} project={project} />}
-      {shown === 'materials' && <ProjectMaterialsPanel coreApi={coreApi} project={project} reload={load} />}
+      {shown === 'overview' && <OverviewPanel coreApi={coreApi} project={shownProject} reload={load} onDeleted={deleted} />}
+      {shown === 'items' && <ItemsPanel coreApi={coreApi} project={shownProject} />}
+      {shown === 'materials' && <ProjectMaterialsPanel coreApi={coreApi} project={shownProject} reload={load} />}
       {shown === 'samples' && <SamplesPanel coreApi={coreApi} projectId={project.id} canWrite={project.can_write && !project.archived && !project.is_template} />}
-      {shown === 'sharing' && <SharingPanel coreApi={coreApi} project={project} reload={load} />}
-      {shown === 'history' && <HistoryPanel coreApi={coreApi} project={project} />}
+      {shown === 'sharing' && <SharingPanel coreApi={coreApi} project={shownProject} reload={load} />}
+      {shown === 'history' && <HistoryPanel coreApi={coreApi} project={shownProject} />}
     </div>
   );
 }

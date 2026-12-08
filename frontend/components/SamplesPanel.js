@@ -10,6 +10,7 @@ import { ui, errorText } from '../lib/ui';
 import { Tip } from '../lib/help';
 import { usePageStateSafe } from '../lib/usePageStateSafe';
 import { useSortedRowsSafe, sortHeaders } from '../lib/sorting';
+import { usePageAccess, PAGES } from '../lib/access';
 
 const names = (list) => list.map((p) => p.label).join(', ');
 const projectText = (p) => (p ? (p.is_personal ? p.title : `${p.number} ${p.title}`) : 'No project (deleted)');
@@ -123,6 +124,8 @@ function SamplesPanel({ coreApi, projectId = null, canWrite = true }) {
   const [choices, setChoices] = useState(null);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
+  // Core's page level: write on Sample declarations to add, edit or delete.
+  const canWritePage = usePageAccess(coreApi).canWrite(PAGES.samples);
 
   const load = useCallback(() => {
     setError('');
@@ -156,7 +159,7 @@ function SamplesPanel({ coreApi, projectId = null, canWrite = true }) {
   const table = useSortedRowsSafe(coreApi, filtered, COLUMNS, { rememberAs: projectId ? 'science.project.samples.table' : 'science.samples.table', defaultSort: { column: 'updated_at', direction: 'desc' } });
 
   const writable = choices ? choices.projects : [];
-  const canAdd = projectId ? canWrite && writable.some((p) => p.id === Number(projectId)) : writable.length > 0;
+  const canAdd = canWritePage && (projectId ? canWrite && writable.some((p) => p.id === Number(projectId)) : writable.length > 0);
 
   function startNew() {
     setDraft({ ...EMPTY, project_id: projectId ? String(projectId) : activeFilter && activeFilter !== 'none' && writable.some((p) => String(p.id) === activeFilter) ? activeFilter : '' });
@@ -236,8 +239,8 @@ function SamplesPanel({ coreApi, projectId = null, canWrite = true }) {
                   {!projectId && <td style={ui.td}>{projectText(s.project)}</td>}
                   <td style={{ ...ui.td, whiteSpace: 'nowrap' }}>{formatDateTime(coreApi, s.updated_at)}</td>
                   <td style={{ ...ui.td, whiteSpace: 'nowrap' }}>
-                    {s.can_change && draft === null && <button style={ui.button('secondary')} onClick={() => edit(s)}>Edit</button>}
-                    {s.can_change && <button style={{ ...ui.button('danger'), marginLeft: '6px' }} onClick={() => remove(s)}>Delete</button>}
+                    {canWritePage && s.can_change && draft === null && <button style={ui.button('secondary')} onClick={() => edit(s)}>Edit</button>}
+                    {canWritePage && s.can_change && <button style={{ ...ui.button('danger'), marginLeft: '6px' }} onClick={() => remove(s)}>Delete</button>}
                   </td>
                 </tr>
               ))}

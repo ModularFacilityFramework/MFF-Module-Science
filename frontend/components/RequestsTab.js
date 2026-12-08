@@ -1,5 +1,6 @@
 // "Request a project": the form and the person's own requests, and for approvers
-// the requests to decide. The backend decides who may do what.
+// the requests to decide. Core's page levels say who sees and changes what here
+// ("requests", "project_approvals"); the backend checks every call.
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { formatDateTime } from '../lib/dates';
 import { ui, errorText } from '../lib/ui';
@@ -7,6 +8,7 @@ import { Tip } from '../lib/help';
 import { usePageStateSafe } from '../lib/usePageStateSafe';
 import { projectsChanged } from '../lib/projectsChanged';
 import { useSortedRowsSafe, sortHeaders } from '../lib/sorting';
+import { usePageAccess, PAGES } from '../lib/access';
 
 const STATUS_LABELS = { pending: 'Waiting', approved: 'Approved', declined: 'Declined', cancelled: 'Cancelled' };
 const STATUS_COLORS = { pending: 'warn', approved: 'ok', declined: 'bad', cancelled: 'muted' };
@@ -102,7 +104,7 @@ function RequestForm({ coreApi, onSent }) {
   );
 }
 
-function MyRequests({ coreApi, rows, onCancel, busy }) {
+function MyRequests({ coreApi, rows, onCancel, busy, canChange }) {
   const table = useSortedRowsSafe(coreApi, rows, COLUMNS, { rememberAs: 'science.requests.mine', defaultSort: { column: 'created_at', direction: 'desc' } });
   return (
     <div style={ui.wrapper}>
@@ -116,7 +118,7 @@ function MyRequests({ coreApi, rows, onCancel, busy }) {
               <td style={ui.td}>{r.pi_label || ''}</td>
               <td style={ui.td}>{formatDateTime(coreApi, r.created_at)}</td>
               <td style={ui.td}>{status(r)}{r.unseen && <span style={ui.chip('info')}>new</span>}<Decision coreApi={coreApi} r={r} /></td>
-              <td style={ui.td}>{r.status === 'pending' && <button style={ui.button('secondary')} disabled={busy} onClick={() => onCancel(r)}>Cancel request</button>}</td>
+              <td style={ui.td}>{canChange && r.status === 'pending' && <button style={ui.button('secondary')} disabled={busy} onClick={() => onCancel(r)}>Cancel request</button>}</td>
             </tr>
           ))}
         </tbody>
@@ -125,7 +127,7 @@ function MyRequests({ coreApi, rows, onCancel, busy }) {
   );
 }
 
-function ReviewPanel({ coreApi, onDecided }) {
+function ReviewPanel({ coreApi, onDecided, canDecide }) {
   const { api } = coreApi;
   const [filter, setFilter] = usePageStateSafe(coreApi, 'science.requests.filter', 'pending', FILTERS.map((f) => f[0]));
   const [notes, setNotes] = usePageStateSafe(coreApi, 'science.requests.notes', {}, validNotes);
@@ -163,7 +165,7 @@ function ReviewPanel({ coreApi, onDecided }) {
           {FILTERS.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
         </select>
       </div>
-      <p style={ui.meta}>Approving creates the project, with the person who asked as its owner.</p>
+      <p style={ui.meta}>{canDecide ? 'Approving creates the project, with the person who asked as its owner.' : 'You can see the requests but not decide them.'}</p>
       {error && <div style={ui.error}>{error}</div>}
       {rows === null ? (
         <div style={ui.loading}>Loading...</div>
@@ -183,7 +185,7 @@ function ReviewPanel({ coreApi, onDecided }) {
                   <td style={ui.td}>{formatDateTime(coreApi, r.created_at)}</td>
                   <td style={ui.td}>{status(r)}</td>
                   <td style={ui.td}>
-                    {r.status === 'pending' ? (
+                    {r.status === 'pending' && canDecide ? (
                       <div>
                         <input style={{ ...ui.input, minWidth: '180px' }} placeholder="Note to the person (optional)" maxLength={1000} value={notes[r.id] || ''} onChange={(e) => setNotes({ ...notes, [r.id]: e.target.value })} />
                         <div style={{ marginTop: '6px' }}>
@@ -209,6 +211,9 @@ function RequestsTab({ coreApi, info, isApprover, refresh }) {
   const [mine, setMine] = useState(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const pages = usePageAccess(coreApi);
+  const ownRequests = pages.has(PAGES.requests);
+  const canChange = pages.canWrite(PAGES.requests);
 
   // Reading the list is seeing the decisions: they are marked as seen, and stay
   // labelled "new" until the tab is opened again. The ids are kept here because a
@@ -217,6 +222,7 @@ function RequestsTab({ coreApi, info, isApprover, refresh }) {
   const core = useRef(coreApi); // for load(), which must not change with coreApi
   core.current = coreApi;
   const load = useCallback(() => {
+    if (!ownRequests) { setMine([]); return; }
     api.get('/science/requests/mine')
       .then((res) => {
         const ids = res.data.filter((r) => r.unseen).map((r) => r.id);
@@ -229,7 +235,7 @@ function RequestsTab({ coreApi, info, isApprover, refresh }) {
         }
       })
       .catch((err) => { setError(errorText(err)); setMine([]); });
-  }, [api, refresh]);
+  }, [api, refresh, ownRequests]);
   useEffect(load, [load]);
 
   // A request sent, cancelled or decided.
@@ -245,10 +251,10 @@ function RequestsTab({ coreApi, info, isApprover, refresh }) {
   const waiting = !!(mine && mine.some((r) => r.status === 'pending'));
   return (
     <div>
-      {isApprover && <ReviewPanel coreApi={coreApi} onDecided={changed} />}
+      {isApprover && <ReviewPanel coreApi={coreApi} onDecided={changed} canDecide={pages.canWrite(PAGES.approvals)} />}
       {error && <div style={ui.error}>{error}</div>}
-      {info && info.can_request && mine !== null && !waiting && <RequestForm coreApi={coreApi} onSent={changed} />}
-      {info && info.can_create && (
+      {canChange && info && info.can_request && mine !== null && !waiting && <RequestForm coreApi={coreApi} onSent={changed} />}
+      {ownRequests && info && info.can_create && (
         <p style={ui.meta}>You can create a project yourself with "+ New project" on the Projects tab.</p>
       )}
       {mine === null ? (
@@ -256,7 +262,7 @@ function RequestsTab({ coreApi, info, isApprover, refresh }) {
       ) : mine.length > 0 && (
         <div>
           <p style={{ fontSize: '13px' }}><strong>My requests</strong></p>
-          <MyRequests coreApi={coreApi} rows={mine} onCancel={cancel} busy={busy} />
+          <MyRequests coreApi={coreApi} rows={mine} onCancel={cancel} busy={busy} canChange={canChange} />
         </div>
       )}
     </div>

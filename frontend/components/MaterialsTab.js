@@ -7,6 +7,7 @@ import { ui, errorText } from '../lib/ui';
 import { Tip } from '../lib/help';
 import { usePageStateSafe } from '../lib/usePageStateSafe';
 import { useSortedRowsSafe, sortHeaders } from '../lib/sorting';
+import { usePageAccess, PAGES } from '../lib/access';
 import { KIND_LABELS } from './ProjectMaterialsPanel';
 
 const KINDS = ['protein', 'complex', 'ligand'];
@@ -75,6 +76,7 @@ function MaterialsTab({ coreApi }) {
   const { hasAnyRole } = useRoles(userData);
   const myId = userData && userData.user ? userData.user.id : null;
   const isStaff = hasAnyRole(['administrator', 'developer']);
+  const canWritePage = usePageAccess(coreApi).canWrite(PAGES.materials);
 
   const [kind, setKind] = usePageStateSafe(coreApi, 'science.materials.kind', 'all', ['all', ...KINDS]);
   const [scope, setScope] = usePageStateSafe(coreApi, 'science.materials.scope', 'visible', SCOPES.map((s) => s[0]));
@@ -120,7 +122,8 @@ function MaterialsTab({ coreApi }) {
     api.delete(`/science/materials/${m.id}`).then(load).catch((err) => setError(errorText(err)));
   }
 
-  const canChange = (m) => isStaff || m.owner_user_id === myId;
+  // Core's page level (write on Materials), then whose record it is.
+  const canChange = (m) => canWritePage && (isStaff || m.owner_user_id === myId);
 
   return (
     <div>
@@ -134,7 +137,7 @@ function MaterialsTab({ coreApi }) {
         </select>
         <input style={{ ...ui.input, minWidth: '220px' }} placeholder="Search name, UniProt or owner" value={search} onChange={(e) => setSearch(e.target.value)} />
         <span style={{ flex: 1 }} />
-        {form === null && <button style={ui.button()} onClick={() => setForm({ ...EMPTY, kind: kind === 'all' ? 'protein' : kind })}>+ New record</button>}
+        {canWritePage && form === null && <button style={ui.button()} onClick={() => setForm({ ...EMPTY, kind: kind === 'all' ? 'protein' : kind })}>+ New record</button>}
       </div>
 
       {form !== null && <MaterialForm coreApi={coreApi} form={form} setForm={setForm} onSave={save} onCancel={resetForm} saving={saving} />}

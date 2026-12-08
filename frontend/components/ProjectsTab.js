@@ -8,6 +8,7 @@ import { Tip } from '../lib/help';
 import { usePageStateSafe } from '../lib/usePageStateSafe';
 import { projectsChanged } from '../lib/projectsChanged';
 import { useSortedRowsSafe, sortHeaders } from '../lib/sorting';
+import { usePageAccess, PAGES } from '../lib/access';
 
 const SCOPES = [
   ['all', 'All I can see'],
@@ -122,13 +123,14 @@ function ProjectList({ coreApi, onOpen, canCreate, refresh }) {
 
 // info is GET /science/status: someone with no project yet asks for one instead of creating it.
 function ProjectsTab({ coreApi, info, refresh }) {
+  const canWritePage = usePageAccess(coreApi).canWrite(PAGES.projects);
   // The open project survives leaving the tab and a reload. If it was deleted or
   // the user lost access, ProjectPage reports it missing and we fall back to the list.
   const [selected, setSelected] = usePageStateSafe(coreApi, 'science.projects.selected', null, (v) => v === null || Number.isInteger(v));
   if (selected !== null) {
     return <ProjectPage key={selected} coreApi={coreApi} projectId={selected} onBack={() => setSelected(null)} />;
   }
-  return <ProjectList coreApi={coreApi} onOpen={setSelected} canCreate={!!(info && info.can_create)} refresh={refresh} />;
+  return <ProjectList coreApi={coreApi} onOpen={setSelected} canCreate={canWritePage && !!(info && info.can_create)} refresh={refresh} />;
 }
 
 export default ProjectsTab;

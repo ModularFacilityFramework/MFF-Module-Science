@@ -91,7 +91,7 @@ function SharingPanel({ coreApi, project, reload }) {
   return (
     <div>
       {error && <div style={ui.error}>{error}</div>}
-      {!project.can_manage && <div style={ui.hint}>Only the owner, administrators and developers can change who this project is shared with.</div>}
+      {!project.can_manage && !project.page_read_only && <div style={ui.hint}>Only the owner, administrators and developers can change who this project is shared with.</div>}
       {project.is_personal && <div style={ui.hint}>This is an ALL place: it is for its owner only and cannot be shared or handed over.</div>}
       <p style={{ ...ui.mutedText, marginTop: 0 }}>
         Owner: <strong>{project.owner.label}</strong>. Administrators and developers can always see and manage every project. Access adds up: if someone is shared directly and through a group, the higher level applies.{project.can_manage && ' Every change here applies at once and is recorded on the History tab.'}

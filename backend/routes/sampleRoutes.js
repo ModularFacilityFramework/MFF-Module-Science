@@ -15,9 +15,13 @@ const { peopleChoices, parseSample, canSeeSample, canChangeSample } = require('.
 const projectRef = (p) => (p ? { id: Number(p.id), number: p.number, title: p.title, is_personal: !!p.is_personal } : null);
 const projectLabel = (p) => (p ? (p.is_personal ? p.title : `${p.number} ${p.title}`) : '');
 
+const { PAGES, pageAuth } = require('../services/pages');
+
 module.exports = function buildRouter(coreApi) {
   const router = express.Router();
-  const auth = coreApi.authenticateToken;
+  const auth = pageAuth(coreApi, PAGES.samples);
+  // Reading also serves a project's Samples tab.
+  const readAuth = pageAuth(coreApi, [PAGES.samples, PAGES.projects]);
   const pool = coreApi.pool;
 
   // Every project the user can read, by id, with their access (archived included).
@@ -99,7 +103,7 @@ module.exports = function buildRouter(coreApi) {
     }
   }
 
-  router.get('/samples', auth, route(pool, async (req, res, conn) => {
+  router.get('/samples', readAuth, route(pool, async (req, res, conn) => {
     const people = await loadPeople(coreApi);
     const projects = await readableProjects(conn, req.user, people);
     const only = req.query.project_id === undefined || req.query.project_id === '' ? null : parseId(req.query.project_id, 'project');
@@ -120,7 +124,7 @@ module.exports = function buildRouter(coreApi) {
     res.json(out);
   }));
 
-  router.get('/samples/choices', auth, route(pool, async (req, res, conn) => {
+  router.get('/samples/choices', readAuth, route(pool, async (req, res, conn) => {
     const people = await loadPeople(coreApi);
     const projects = await readableProjects(conn, req.user, people);
     const writable = [...projects.values()]

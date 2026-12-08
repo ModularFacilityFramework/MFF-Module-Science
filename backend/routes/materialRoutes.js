@@ -32,9 +32,13 @@ function readFields(body, existing = {}) {
   };
 }
 
+const { PAGES, pageAuth } = require('../services/pages');
+
 module.exports = function buildRouter(coreApi) {
   const router = express.Router();
-  const auth = coreApi.authenticateToken;
+  const auth = pageAuth(coreApi, PAGES.materials);
+  // The list also feeds a project's "Proteins, complexes & ligands" tab.
+  const listAuth = pageAuth(coreApi, [PAGES.materials, PAGES.projects]);
   const pool = coreApi.pool;
 
   async function loadMaterial(conn, req) {
@@ -67,7 +71,7 @@ module.exports = function buildRouter(coreApi) {
 
   // GET /materials?kind=&scope=visible|mine|public&search=&linkable_project=<id>
   // linkable_project: only the materials the caller could still add to that project.
-  router.get('/materials', auth, route(pool, async (req, res, conn) => {
+  router.get('/materials', listAuth, route(pool, async (req, res, conn) => {
     const people = await loadPeople(coreApi);
     const where = [];
     const params = [];

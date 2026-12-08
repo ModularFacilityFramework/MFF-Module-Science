@@ -21,6 +21,8 @@ const { importProject } = require('../services/imports');
 
 module.exports = function buildRouter(coreApi) {
   const router = express.Router();
+  // No Science page check here: these serve other modules' screens (the project
+  // picker, their own calls), not a Science page. Project access decides.
   const auth = coreApi.authenticateToken;
   const pool = coreApi.pool;
   // Before route(), which holds a database connection.

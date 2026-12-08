@@ -9,9 +9,13 @@ const { projectStatus } = require('../services/membership');
 const requests = require('../services/requests');
 const { APPROVAL_PAGE, askCoreMayCreate, notifyDecision } = require('../services/coreExtras');
 
+const { PAGES, ALL_PAGES, pageAuth } = require('../services/pages');
+
 module.exports = function buildRouter(coreApi) {
   const router = express.Router();
-  const auth = coreApi.authenticateToken;
+  const auth = pageAuth(coreApi, PAGES.requests);
+  // Where the person stands, for the notices above every tab.
+  const statusAuth = pageAuth(coreApi, ALL_PAGES);
   const pool = coreApi.pool;
 
   // requirePage lets a call another module makes on a user's behalf through
@@ -21,12 +25,12 @@ module.exports = function buildRouter(coreApi) {
     if (req.delegatedFrom || (req.user && req.user.backgroundBy)) return res.status(403).json({ error: 'This can only be done in Science' });
     return next();
   };
-  const approver = [auth, inPerson, coreApi.requirePage(APPROVAL_PAGE)];
+  const approver = [coreApi.authenticateToken, inPerson, coreApi.requirePage(APPROVAL_PAGE)];
   // Before route(), which holds a database connection.
   const askCore = askCoreMayCreate(coreApi);
 
   // GET /status - { has_project, project_count, can_create, can_request, pending_request, new_decisions }
-  router.get('/status', auth, askCore, route(pool, async (req, res, conn) => {
+  router.get('/status', statusAuth, askCore, route(pool, async (req, res, conn) => {
     const people = await loadPeople(coreApi);
     const mine = await requests.listMine(conn, req.user.id, people);
     res.json({

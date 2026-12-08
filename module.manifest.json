@@ -1,11 +1,12 @@
 {
   "id": "science",
   "label": "Science",
-  "version": "0.1.29",
+  "version": "0.1.30",
   "tablePrefix": "science_",
   "mountPath": "/science",
   "backendEntry": "backend/index.js",
   "frontendEntry": "frontend/index.js",
+  "accessLevels": true,
   "serviceRoutes": [
     {
       "path": "/service",
@@ -13,6 +14,26 @@
     }
   ],
   "pages": [
+    {
+      "key": "projects",
+      "label": "Projects",
+      "openByDefault": true
+    },
+    {
+      "key": "materials",
+      "label": "Materials",
+      "openByDefault": true
+    },
+    {
+      "key": "samples",
+      "label": "Sample declarations",
+      "openByDefault": true
+    },
+    {
+      "key": "requests",
+      "label": "Project requests",
+      "openByDefault": true
+    },
     {
       "key": "project_approvals",
       "label": "Approve project requests"
@@ -22,6 +43,12 @@
     {
       "key": "DATA_BASE_DIR",
       "description": "Optional. Absolute path of the MFF data folder. When set, each new project gets the stored path <DATA_BASE_DIR>/projects/P-0001_<short-title> (this module only stores the path; it does not create the folder or set permissions on it)."
+    }
+  ],
+  "readRoutes": [
+    {
+      "method": "POST",
+      "path": "/requests/seen"
     }
   ]
 }
