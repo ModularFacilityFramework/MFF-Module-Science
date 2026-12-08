@@ -87,7 +87,6 @@ function OverviewPanel({ coreApi, project, reload, onDeleted }) {
   const [saving, setSaving] = useState(false);
 
   function markAll() {
-    if (!window.confirm(`Make ${project.number} your ALL place? It will be renamed "ALL", and it can then not be shared, handed over, archived or deleted.`)) return;
     setSaving(true);
     setError('');
     api.post(`/science/projects/${project.id}/personal`)

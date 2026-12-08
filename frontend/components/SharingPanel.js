@@ -18,10 +18,10 @@ const COLUMNS = {
 };
 
 const NAMES_SHOWN = 5;
-function strandedWarning(people, question) {
+function strandedNote(people) {
   const more = people.length - NAMES_SHOWN;
   const names = people.slice(0, NAMES_SHOWN).join(', ') + (more > 0 ? ` and ${more} more` : '');
-  return `This leaves ${names} without a project. They will have to ask for one before they can run or record project work.\n\n${question}`;
+  return `${names} now ${people.length === 1 ? 'has' : 'have'} no project. They will have to ask for one before they can run or record project work.`;
 }
 
 function SharingPanel({ coreApi, project, reload }) {
@@ -29,6 +29,7 @@ function SharingPanel({ coreApi, project, reload }) {
   const base = `/science/projects/${project.id}`;
   const [targets, setTargets] = useState({ users: [], groups: [] });
   const [error, setError] = useState('');
+  const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [savedType, setType] = usePageStateSafe(coreApi, `science.project:${project.id}.shareType`, 'user', ['user', 'group', 'everyone']);
   // "Everyone" is offered on the Project template only, while it is not already shared that way.
@@ -57,6 +58,7 @@ function SharingPanel({ coreApi, project, reload }) {
   function run(request) {
     setBusy(true);
     setError('');
+    setNote('');
     return request
       .then(() => { projectsChanged(coreApi); return reload(); })
       .catch((err) => setError(errorText(err)))
@@ -64,33 +66,30 @@ function SharingPanel({ coreApi, project, reload }) {
   }
 
   const add = () => run(api.post(`${base}/members`, { member_type: type, member_id: everyone ? undefined : Number(pick), access: level }).then(() => setPick('')));
-  // Removing a share, or lowering it to read, is always allowed; if it leaves someone with
-  // no project, say who before doing it.
-  function afterWarning(m, access, question, request) {
+  // Removing a share, or lowering it to read, happens on click. If it leaves someone
+  // with no project, a note says who afterwards (asked before the change, when it can tell).
+  function withNote(m, access, request) {
     setBusy(true);
-    setError('');
     api.get(`${base}/members/${m.id}/impact`, { params: { access } })
-      .then(
-        (res) => !res.data.without_project.length || window.confirm(strandedWarning(res.data.without_project, question)),
-        () => window.confirm(`Could not check whether this leaves someone without a project. ${question}`)
-      )
-      .then((go) => (go ? run(request()) : setBusy(false)));
+      .then((res) => res.data.without_project, () => [])
+      .then((stranded) => run(request()).then(() => { if (stranded.length) setNote(strandedNote(stranded)); }));
   }
   const setAccess = (m, access) => {
     const request = () => api.put(`${base}/members/${m.id}`, { access });
-    if (m.access === 'write' && access === 'read') afterWarning(m, 'read', 'Change to read anyway?', request);
+    if (m.access === 'write' && access === 'read') withNote(m, 'read', request);
     else run(request());
   };
-  const remove = (m) => afterWarning(m, 'none', 'Remove anyway?', () => api.delete(`${base}/members/${m.id}`));
+  const remove = (m) => withNote(m, 'none', () => api.delete(`${base}/members/${m.id}`));
   function handOver() {
     const target = targets.users.find((u) => u.id === Number(newOwner));
-    if (!target || !window.confirm(`Hand ${project.number} over to ${target.label}? You stay on the project as a write member.`)) return;
+    if (!target) return;
     run(api.post(`${base}/transfer`, { user_id: target.id }).then(() => setNewOwner('')));
   }
 
   return (
     <div>
       {error && <div style={ui.error}>{error}</div>}
+      {note && <div style={ui.hint}>{note}</div>}
       {!project.can_manage && !project.page_read_only && <div style={ui.hint}>Only the owner, administrators and developers can change who this project is shared with.</div>}
       {project.is_personal && <div style={ui.hint}>This is an ALL place: it is for its owner only and cannot be shared or handed over.</div>}
       <p style={{ ...ui.mutedText, marginTop: 0 }}>
