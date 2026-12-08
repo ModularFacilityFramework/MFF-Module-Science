@@ -1,16 +1,12 @@
-// What Science uses from core 0.1.227 or later when it is there: notifications,
-// a page check outside a request, and core's rule for who may create a project.
-// On an older core, a decision is still shown inside Science, only
-// administrators and developers are reported as approvers, and Science's own
-// rule decides who may create.
-const { isStaff } = require('./access');
+// What Science uses from core: notifications, the page check outside a request
+// (core's Access page decides who holds a page), and core's rule for who may
+// create a project. On a core without the create rule, Science's own decides.
 const { SCIENCE_LINK } = require('./membership');
 
 // The module's declared page (module.manifest.json) for deciding project requests.
 const APPROVAL_PAGE = 'project_approvals';
 
 async function isApprover(coreApi, user) {
-  if (typeof coreApi.hasPage !== 'function') return isStaff(user);
   try {
     return !!(await coreApi.hasPage(user, APPROVAL_PAGE));
   } catch (err) {

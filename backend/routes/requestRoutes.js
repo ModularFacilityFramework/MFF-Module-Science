@@ -1,10 +1,9 @@
 // "Request a project" and its approval. Anyone using Science sees where they
 // stand and their own requests. Deciding is for the module's declared page
-// "project_approvals": administrators and developers, plus whoever an
-// administrator grants that page (Setup -> Preferences -> Access).
+// "project_approvals", granted on core's Access page (administrators and
+// developers always hold it).
 const express = require('express');
 const { route, parseId } = require('../services/http');
-const { isStaff } = require('../services/access');
 const { loadPeople } = require('../services/people');
 const { projectStatus } = require('../services/membership');
 const requests = require('../services/requests');
@@ -22,11 +21,7 @@ module.exports = function buildRouter(coreApi) {
     if (req.delegatedFrom || (req.user && req.user.backgroundBy)) return res.status(403).json({ error: 'This can only be done in Science' });
     return next();
   };
-  // A core without per-page access: administrators and developers only.
-  const approverPage = typeof coreApi.requirePage === 'function'
-    ? coreApi.requirePage(APPROVAL_PAGE)
-    : (req, res, next) => (isStaff(req.user) ? next() : res.status(403).json({ error: 'Only administrators and developers can do this' }));
-  const approver = [auth, inPerson, approverPage];
+  const approver = [auth, inPerson, coreApi.requirePage(APPROVAL_PAGE)];
   // Before route(), which holds a database connection.
   const askCore = askCoreMayCreate(coreApi);
 

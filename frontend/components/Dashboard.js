@@ -22,13 +22,10 @@ const TAB_KEYS = TABS.map((t) => t.key);
 // The section of the help page (docs/help/science/science.md) for each tab.
 const HELP_ANCHOR = { projects: 'projects', materials: 'materials', samples: 'samples', requests: 'requests' };
 
-// May this user decide project requests? Core's per-page access to the module's
-// "project_approvals" page: administrators, developers and whoever is granted it.
+// May this user decide project requests? Core's access to the module's
+// "project_approvals" page, granted on core's Access page.
 function useIsApprover(coreApi) {
-  // Whether core offers the hook is fixed for the session, so the hook order is stable.
-  const access = typeof coreApi.useModuleAccess === 'function'
-    ? coreApi.useModuleAccess('science') // eslint-disable-line react-hooks/rules-of-hooks
-    : null;
+  const access = coreApi.useModuleAccess('science');
   return !!(access && Array.isArray(access.pages) && access.pages.includes('project_approvals'));
 }
 

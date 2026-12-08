@@ -161,10 +161,9 @@ test('assigning projects at registration is for administrators and developers on
   await assert.rejects(applyAssignment(conn, {}, admin, 1, { grants: [{ project_id: 1, access: 'owner' }] }, people), /access must be/);
 });
 
-test('approver: core\'s page check when it has one, else administrators and developers', async () => {
+test('approver: core\'s page check only', async () => {
   const admin = person(1, { roles: ['administrator'] });
-  assert.equal(await isApprover({}, admin), true);
-  assert.equal(await isApprover({}, person(2)), false);
+  assert.equal(await isApprover({ hasPage: async () => false }, admin), false);
   assert.equal(await isApprover({ hasPage: async (u, key) => u.id === 2 && key === 'project_approvals' }, person(2)), true);
   assert.equal(await isApprover({ hasPage: async () => { throw new Error('down'); } }, admin), false);
 });

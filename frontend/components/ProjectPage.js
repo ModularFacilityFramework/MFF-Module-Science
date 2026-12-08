@@ -27,10 +27,7 @@ const HELP_ANCHOR = { overview: 'overview', items: 'items', materials: 'project-
 
 // One registered item. A module the viewer can't use is listed greyed out and can't be opened.
 function ItemRow({ coreApi, item }) {
-  // coreApi.useModuleAccess exists on every core that has module access; fixed for the session, so hook order is stable.
-  const access = typeof coreApi.useModuleAccess === 'function'
-    ? coreApi.useModuleAccess(item.module_id) // eslint-disable-line react-hooks/rules-of-hooks
-    : { loading: false, visible: true };
+  const access = coreApi.useModuleAccess(item.module_id);
   const blocked = !access.loading && !access.visible;
   return (
     <tr style={blocked ? ui.greyedRow : undefined} title={blocked ? `No access to ${item.module_id}` : undefined}>
