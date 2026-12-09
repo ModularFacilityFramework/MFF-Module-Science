@@ -71,7 +71,7 @@ async function getRequest(conn, id, people) {
 }
 
 async function listMine(conn, userId, people) {
-  const rows = await conn.query('SELECT * FROM science_project_requests WHERE requester_user_id = ? ORDER BY id DESC', [userId]);
+  const rows = await conn.query('SELECT * FROM science_project_requests WHERE requester_user_id = ? ORDER BY created_at DESC, id DESC', [userId]);
   return rows.map((r) => shapeRequest(r, people));
 }
 
@@ -79,7 +79,7 @@ async function listMine(conn, userId, people) {
 async function listAll(conn, people, status = null) {
   if (status !== null && !STATUSES.includes(status)) throw new HttpError(400, 'unknown status');
   const rows = await conn.query(
-    `SELECT * FROM science_project_requests ${status ? 'WHERE status = ? ' : ''}ORDER BY id DESC`,
+    `SELECT * FROM science_project_requests ${status ? 'WHERE status = ? ' : ''}ORDER BY created_at DESC, id DESC`,
     status ? [status] : []
   );
   return rows.map((r) => shapeRequest(r, people));
