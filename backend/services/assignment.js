@@ -107,4 +107,38 @@ async function applyAssignment(conn, coreApi, approver, targetUserId, body, peop
   return { created: createdId === null ? null : await getProjectSummary(conn, createdId, approver, people), granted };
 }
 
-module.exports = { MAX_GRANTS, assignmentOptions, applyAssignment };
+// The acting person for a call with no request behind it (a module's own
+// background job): a user id, or core's req.user. An id is looked up in core's
+// list of users, which carries the roles.
+function resolveActor(people, acting) {
+  if (acting && typeof acting === 'object' && Array.isArray(acting.roles)) return acting;
+  const id = acting && typeof acting === 'object' ? acting.id : acting;
+  const found = people.usersById.get(Number(id));
+  if (!found) throw new HttpError(404, 'The person acting was not found');
+  return found;
+}
+
+// One project owned by someone else, made by an administrator or developer from
+// another module's screen (core's coreApi.projects.createFor). Same owners as at
+// registration approval: an unknown person is 404, a no-login record 400; a
+// pending or inactive account may own it. The title is not checked for repeats:
+// the calling module decides that. via: what made it, kept in the project's
+// history. Returns the new { id, number }.
+async function createProjectFor(conn, coreApi, acting, ownerUserId, body, people, { via = null } = {}) {
+  const actor = resolveActor(people, acting);
+  requireStaff(actor);
+  const owner = requireTarget(people, ownerUserId);
+  const fields = parseProject(body || {});
+  const label = typeof via === 'string' && via.trim() ? via.trim().slice(0, 100) : 'created for another person';
+  await conn.beginTransaction();
+  try {
+    const made = await insertProject(conn, coreApi, { ...fields, ownerId: Number(owner.id), createdBy: Number(actor.id), via: label });
+    await conn.commit();
+    return { ...made, actor };
+  } catch (err) {
+    await conn.rollback();
+    throw err;
+  }
+}
+
+module.exports = { MAX_GRANTS, assignmentOptions, applyAssignment, createProjectFor, resolveActor };

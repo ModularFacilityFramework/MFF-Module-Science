@@ -13,7 +13,7 @@ const { itemsLimitedTo } = require('./access');
 const { listItems } = require('./items');
 const { SCIENCE_LINK, projectStatus, requireMayCreate, createsDirectly } = require('./membership');
 const requests = require('./requests');
-const { assignmentOptions, applyAssignment } = require('./assignment');
+const { assignmentOptions, applyAssignment, createProjectFor } = require('./assignment');
 const { isApprover, coreMayCreate } = require('./coreExtras');
 
 function createServerProjectsProvider(coreApi) {
@@ -109,6 +109,17 @@ function createServerProjectsProvider(coreApi) {
       apply: (approver, targetUserId, body) =>
         withConnection(async (conn) => applyAssignment(conn, coreApi, approver, targetUserId, body, await loadPeople(coreApi)))
     },
+    // Core's coreApi.projects.createFor: an administrator or developer, acting
+    // through another module (e.g. cryoEM), makes a project owned by someone else.
+    // acting: core's req.user or a user id (background jobs). Answers the project
+    // as the acting person sees it.
+    createFor: (acting, ownerUserId, body, options = {}) =>
+      withConnection(async (conn) => {
+        await ensureTemplateQuietly(conn, coreApi);
+        const people = await loadPeople(coreApi);
+        const made = await createProjectFor(conn, coreApi, acting, ownerUserId, body, people, options || {});
+        return getProjectSummary(conn, made.id, made.actor, people);
+      }),
     // The requester's own side of "Request a project".
     requests: {
       create: async (user, body) => {

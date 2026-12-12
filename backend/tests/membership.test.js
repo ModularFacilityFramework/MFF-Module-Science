@@ -4,7 +4,7 @@ const { isWorkProject, mayCreate, createsDirectly, projectStatus, DIRECT_POSITIO
 const { coreMayCreate, askCoreMayCreate } = require('../services/coreExtras');
 const { countItems } = require('../services/projects');
 const { parseRequest, requestOptions, shapeRequest, decideRequest } = require('../services/requests');
-const { applyAssignment, assignmentOptions } = require('../services/assignment');
+const { applyAssignment, assignmentOptions, createProjectFor } = require('../services/assignment');
 const { isApprover, notifyDecision } = require('../services/coreExtras');
 
 const person = (id, over = {}) => ({ id, username: `u${id}`, first_name: `N${id}`, last_name: 'X', group_id: null, roles: ['facility_user'], account_type: 'standard', status: 'active', ...over });
@@ -159,6 +159,37 @@ test('assigning projects at registration is for administrators and developers on
   await assert.rejects(applyAssignment(conn, {}, admin, 3, {}, people), (e) => e.status === 400);
   await assert.rejects(applyAssignment(conn, {}, admin, 99, {}, people), (e) => e.status === 404);
   await assert.rejects(applyAssignment(conn, {}, admin, 1, { grants: [{ project_id: 1, access: 'owner' }] }, people), /access must be/);
+});
+
+test('createFor: an administrator or developer makes a project owned by someone else', async () => {
+  const staff = person(9, { roles: ['developer'] });
+  const many = { ...people, usersById: new Map([...people.usersById, [9, staff], [4, person(4, { registration_pending: true, status: 'inactive' })]]) };
+  const writes = [];
+  let committed = false;
+  const conn = {
+    beginTransaction: async () => {},
+    commit: async () => { committed = true; },
+    rollback: () => assert.fail('must not roll back'),
+    query: async (sql, args) => { writes.push([sql, args]); return { insertId: 12 }; }
+  };
+  const core = { getModuleConfig: () => ({}) };
+  const made = await createProjectFor(conn, core, 9, 2, { title: ' Spliceosome ', description: 'from cryoEM' }, many, { via: 'cryoEM' });
+  assert.deepEqual([made.id, made.number, made.actor.id, committed], [12, 'P-0012', 9, true]);
+  assert.deepEqual(writes[0][1], ['Spliceosome', 'from cryoEM', 2, 9]); // owner 2, made by 9
+  const log = writes.find(([sql]) => /science_project_log/.test(sql));
+  assert.ok(log[1].includes('cryoEM'));
+  // A pending or inactive account may own it; core's req.user works as well as an id.
+  await createProjectFor(conn, core, staff, 4, { title: 'T' }, many);
+  // Refusals: a 4xx status and a plain message, nothing written.
+  const none = { beginTransaction: () => assert.fail('must not write'), query: () => assert.fail('must not write') };
+  const refused = async (acting, owner, body, status, message) =>
+    assert.rejects(createProjectFor(none, core, acting, owner, body, many), (e) => e.status === status && message.test(e.message));
+  await refused(1, 2, { title: 'T' }, 403, /administrators and developers/);
+  await refused(77, 2, { title: 'T' }, 404, /acting was not found/);
+  await refused(9, 99, { title: 'T' }, 404, /User not found/);
+  await refused(9, 3, { title: 'T' }, 400, /no-login/);
+  await refused(9, 2, { title: '  ' }, 400, /title is required/);
+  await refused(9, 2, { title: 'x'.repeat(256) }, 400, /too long/);
 });
 
 test('approver: core\'s page check only', async () => {
