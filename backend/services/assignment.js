@@ -119,15 +119,16 @@ function resolveActor(people, acting) {
 }
 
 // One project owned by someone else, made by an administrator or developer from
-// another module's screen (core's coreApi.projects.createFor). Same owners as at
-// registration approval: an unknown person is 404, a no-login record 400; a
-// pending or inactive account may own it. The title is not checked for repeats:
+// another module's screen (core's coreApi.projects.createFor). Any account core
+// lists may own it, no-login, pending and inactive included (most cryoEM owners
+// are no-login records); an unknown person is 404. The title is not checked for repeats:
 // the calling module decides that. via: what made it, kept in the project's
 // history. Returns the new { id, number }.
 async function createProjectFor(conn, coreApi, acting, ownerUserId, body, people, { via = null } = {}) {
   const actor = resolveActor(people, acting);
   requireStaff(actor);
-  const owner = requireTarget(people, ownerUserId);
+  const owner = people.usersById.get(parseId(ownerUserId, 'owner'));
+  if (!owner) throw new HttpError(404, 'User not found');
   const fields = parseProject(body || {});
   const label = typeof via === 'string' && via.trim() ? via.trim().slice(0, 100) : 'created for another person';
   await conn.beginTransaction();

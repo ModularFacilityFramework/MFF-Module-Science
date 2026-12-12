@@ -178,8 +178,9 @@ test('createFor: an administrator or developer makes a project owned by someone 
   assert.deepEqual(writes[0][1], ['Spliceosome', 'from cryoEM', 2, 9]); // owner 2, made by 9
   const log = writes.find(([sql]) => /science_project_log/.test(sql));
   assert.ok(log[1].includes('cryoEM'));
-  // A pending or inactive account may own it; core's req.user works as well as an id.
+  // A pending, inactive or no-login account may own it; core's req.user works as well as an id.
   await createProjectFor(conn, core, staff, 4, { title: 'T' }, many);
+  await createProjectFor(conn, core, staff, 3, { title: 'T' }, many); // a no-login record may own it
   // Refusals: a 4xx status and a plain message, nothing written.
   const none = { beginTransaction: () => assert.fail('must not write'), query: () => assert.fail('must not write') };
   const refused = async (acting, owner, body, status, message) =>
@@ -187,7 +188,6 @@ test('createFor: an administrator or developer makes a project owned by someone 
   await refused(1, 2, { title: 'T' }, 403, /administrators and developers/);
   await refused(77, 2, { title: 'T' }, 404, /acting was not found/);
   await refused(9, 99, { title: 'T' }, 404, /User not found/);
-  await refused(9, 3, { title: 'T' }, 400, /no-login/);
   await refused(9, 2, { title: '  ' }, 400, /title is required/);
   await refused(9, 2, { title: 'x'.repeat(256) }, 400, /too long/);
 });
