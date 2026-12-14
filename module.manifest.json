@@ -1,12 +1,15 @@
 {
   "id": "science",
   "label": "Science",
-  "version": "0.1.35",
+  "version": "0.1.36",
   "tablePrefix": "science_",
   "mountPath": "/science",
   "backendEntry": "backend/index.js",
   "frontendEntry": "frontend/index.js",
   "accessLevels": true,
+  "optionalCalls": [
+    "slurm"
+  ],
   "serviceRoutes": [
     {
       "path": "/service",

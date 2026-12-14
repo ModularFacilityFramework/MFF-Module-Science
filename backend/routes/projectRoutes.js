@@ -15,6 +15,7 @@ const { findTemplateId, ensureTemplateQuietly } = require('../services/template'
 const { requireMayCreate, removalImpact } = require('../services/membership');
 const { askCoreMayCreate } = require('../services/coreExtras');
 const { listItems } = require('../services/items');
+const { buildNotice, sendNotice } = require('../services/accessNotice');
 
 const { PAGES, pageAuth } = require('../services/pages');
 
@@ -32,6 +33,19 @@ module.exports = function buildRouter(coreApi) {
   }
 
   const touch = (conn, id) => conn.query('UPDATE science_projects SET updated_at = CURRENT_TIMESTAMP WHERE id = ?', [id]);
+
+  // After a change to who may use a project: tell SLURM what changed, so it can
+  // take away (or keep) file access in the owner's storage (services/accessNotice.js).
+  // The answer does not wait for SLURM and never fails: the change is saved.
+  async function tellSlurm(conn, req, before, { deleted = false } = {}) {
+    try {
+      const people = await loadPeople(coreApi);
+      const after = deleted ? null : await loadProjectAccess(conn, before.project.id, req.user);
+      sendNotice(coreApi, req.headers.authorization, buildNotice(before, after, people));
+    } catch (err) {
+      console.warn(`[science] could not work out access changes for project ${before.project.id}: ${err.message}`);
+    }
+  }
 
   // GET /projects?scope=mine|shared|all&search=&archived=1
   router.get('/projects', auth, route(pool, async (req, res, conn) => {
@@ -134,7 +148,7 @@ module.exports = function buildRouter(coreApi) {
 
   // POST /projects/:id/transfer { user_id } - hand the project to another user; the previous owner stays on as a write member.
   router.post('/projects/:id/transfer', auth, route(pool, async (req, res, conn) => {
-    const { project } = await requireProject(conn, req, 'manage');
+    const { project, members } = await requireProject(conn, req, 'manage');
     await refuseIfPersonal(conn, project.id, 'hand_over');
     const newOwnerId = parseId(req.body.user_id, 'user_id');
     const people = await loadPeople(coreApi);
@@ -158,6 +172,7 @@ module.exports = function buildRouter(coreApi) {
       await conn.rollback();
       throw err;
     }
+    await tellSlurm(conn, req, { project, members });
     res.json({ success: true });
   }));
 
@@ -205,6 +220,7 @@ module.exports = function buildRouter(coreApi) {
           await logChange(conn, project, req.user.id, project.everyone_access ? 'access_changed' : 'shared', { targetType: 'everyone', targetLabel: everyoneLabel, oldValue: project.everyone_access, newValue: level });
         }
       });
+      await tellSlurm(conn, req, { project, members });
       res.status(201).json({ success: true });
       return;
     }
@@ -223,6 +239,7 @@ module.exports = function buildRouter(coreApi) {
         });
       }
     });
+    await tellSlurm(conn, req, { project, members });
     res.status(201).json({ success: true });
   }));
 
@@ -239,6 +256,7 @@ module.exports = function buildRouter(coreApi) {
           await logChange(conn, project, req.user.id, 'access_changed', { targetType: 'everyone', targetLabel: everyoneLabel, oldValue: project.everyone_access, newValue: access });
         }
       });
+      await tellSlurm(conn, req, { project, members });
       res.json({ success: true });
       return;
     }
@@ -255,6 +273,7 @@ module.exports = function buildRouter(coreApi) {
         });
       }
     });
+    await tellSlurm(conn, req, { project, members });
     res.json({ success: true });
   }));
 
@@ -267,6 +286,7 @@ module.exports = function buildRouter(coreApi) {
         await setEveryone(conn, project.id, null);
         await logChange(conn, project, req.user.id, 'unshared', { targetType: 'everyone', targetLabel: everyoneLabel, oldValue: project.everyone_access });
       });
+      await tellSlurm(conn, req, { project, members });
       res.json({ success: true });
       return;
     }
@@ -281,6 +301,7 @@ module.exports = function buildRouter(coreApi) {
         targetType: row.member_type, targetId: row.member_id, targetLabel: shareLabel(row, people), oldValue: row.access
       });
     });
+    await tellSlurm(conn, req, { project, members });
     res.json({ success: true });
   }));
 
@@ -343,6 +364,7 @@ module.exports = function buildRouter(coreApi) {
       await logChange(conn, project, req.user.id, 'deleted', { detail: summary });
       await conn.query('DELETE FROM science_projects WHERE id = ?', [project.id]);
     });
+    await tellSlurm(conn, req, { project, members }, { deleted: true });
     res.json({ success: true, deleted: summary });
   }));
 
