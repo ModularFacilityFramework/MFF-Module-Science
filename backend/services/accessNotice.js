@@ -9,9 +9,12 @@
 // on the slurm module, one call per person, through coreApi.callModule with the
 // token of whoever made the change (slurm is in the manifest's optionalCalls):
 //   { projectId, userId, access: 'none' | 'read' | 'write' }
-// sent once the database shows the new state. SLURM checks read and write with
-// core first (409 project_access_mismatch: nothing to retry); any other non-2xx
-// means try again later, and repeating is safe.
+// sent once the database shows the new state. SLURM (0.1.83) asks core what the
+// person may do now and applies that, so repeating is safe. No answer or a 5xx
+// (503: send it again) is tried again later; any other refusal (400 bad body, 401,
+// 403 not from science) would fail the same way again, so it is only logged. SLURM
+// also rechecks everything it gave against core every 10 minutes, which covers a
+// dropped call and changes made in core (someone leaving a group, deactivated).
 //
 // buildNotice works out who changed: access and was are what the person's own shares, their
 // group's and "everyone" give them (the owner counts as write). Administrator and
@@ -74,8 +77,8 @@ function buildNotice(before, after, people) {
   };
 }
 
-// One call; true when there is nothing more to do (done, slurm not installed, or
-// SLURM says core disagrees), false to try again later.
+// One call; true when there is nothing more to do (done, slurm not installed, or a
+// refusal that would come back the same), false to try again later.
 async function sendOne(coreApi, token, projectId, change) {
   const body = { projectId, userId: change.user_id, access: change.access };
   let r;
@@ -85,11 +88,9 @@ async function sendOne(coreApi, token, projectId, change) {
     r = { ok: false, status: 0, error: err.message };
   }
   if (!r || r.ok || r.notInstalled) return true;
-  if (r.status === 409) {
-    console.warn(`[science] slurm did not change access for user ${change.user_id} on project ${projectId}: ${r.error || 'core disagrees'}`);
-    return true;
-  }
-  return false;
+  if (r.status === 0 || r.status >= 500) return false;
+  console.warn(`[science] slurm refused the access notice for user ${change.user_id} on project ${projectId}: ${r.error || `HTTP ${r.status}`}`);
+  return true;
 }
 
 // Sends one call per changed person and never throws: the change is already

@@ -87,16 +87,18 @@ test('one call per person to slurm, with the caller\'s token and SLURM\'s body',
   assert.equal(await sendNotice({}, 'Bearer t', removal()), 0); // no callModule: nothing sent
 });
 
-test('slurm not installed: silent; 409 (core disagrees): logged, not tried again', async () => {
+test('slurm not installed: silent; a refusal that would come back the same (400, 401, 403): logged, not tried again', async () => {
   const waits = [];
   const wait = async (ms) => { waits.push(ms); };
   const warned = await quiet(async () => {
     assert.equal(await sendNotice({ callModule: async () => ({ ok: false, status: 0, notInstalled: true }) }, 'Bearer t', removal(), { wait }), 0);
-    assert.equal(await sendNotice({ callModule: async () => ({ ok: false, status: 409, error: 'project_access_mismatch' }) }, 'Bearer t', removal(), { wait }), 0);
+    for (const status of [400, 401, 403]) {
+      assert.equal(await sendNotice({ callModule: async () => ({ ok: false, status, error: 'no' }) }, 'Bearer t', removal(), { wait }), 0);
+    }
     await settle();
   });
   assert.deepEqual(waits, []);
-  assert.equal(warned.length, 2); // one per person on the 409
+  assert.equal(warned.length, 6); // one per person per refusal
 });
 
 test('a failed call is tried again later, only for the people it failed for', async () => {
