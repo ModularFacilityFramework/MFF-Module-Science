@@ -90,3 +90,12 @@ test('a project summary says whether it is an ALL place (shown without its numbe
   assert.equal(summarise(base, 'owner', people).is_personal, false);
   assert.equal(summarise({ ...base, is_personal: 1 }, 'owner', people).number, 'P-0002'); // kept in the data
 });
+
+test('every project summary carries owner_id, a number, for core\'s owner storage', () => {
+  const { summarise } = require('../services/projects');
+  const base = { id: 2, number: 'P-0002', title: 'T', archived: 0, is_template: 0 };
+  assert.equal(summarise({ ...base, owner_user_id: '7' }, 'read', people).owner_id, 7);
+  assert.equal(summarise({ ...base, owner_user_id: 7n }, 'read', people).owner_id, 7);
+  assert.equal(summarise({ ...base, owner_user_id: 3, is_template: 1 }, 'read', people).owner_id, 3); // the Project template
+  assert.equal(summarise({ ...base, owner_user_id: 4, is_personal: 1 }, 'owner', people).owner_id, 4); // an ALL place
+});

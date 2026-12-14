@@ -57,6 +57,8 @@ function summarise(p, access, people) {
     number: p.number,
     title: p.title,
     owner_user_id: p.owner_user_id,
+    // Core 0.1.355: work in a shared project uses the owner's storage (getProjectWorkspace).
+    owner_id: p.owner_user_id == null ? null : Number(p.owner_user_id),
     owner_name: owner.name,
     owner_username: owner.username,
     owner_label: owner.label,
