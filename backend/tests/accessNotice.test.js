@@ -42,11 +42,11 @@ test('"everyone" removed from the Project template: everybody but the owner goes
   assert.deepEqual(changes(n), [[2, 'read', 'none'], [3, 'read', 'none'], [4, 'read', 'none']]);
 });
 
-test('hand-over: the new owner gets write, the old one keeps write as a member', () => {
+test('hand-over: the new owner gets write, the old one keeps write as a member; both are sent', () => {
   const before = { project: project(), members: [share('user', 2, 'read')] };
   const after = { project: project({ owner_user_id: 2 }), members: [share('user', 1, 'write')] };
   const n = buildNotice(before, after, people);
-  assert.deepEqual(changes(n), [[2, 'read', 'write']]);
+  assert.deepEqual(changes(n), [[2, 'read', 'write'], [1, 'write', 'write']]);
   assert.deepEqual([n.owner_id, n.previous_owner_id], [2, 1]);
 });
 
@@ -60,30 +60,83 @@ test('nothing changed: nothing is sent', async () => {
   const n = buildNotice({ project: project(), members: [] }, { project: project(), members: [] }, people);
   assert.deepEqual(n.changes, []);
   const core = { callModule: () => assert.fail('must not call') };
-  assert.equal(await sendNotice(core, 'Bearer t', n), null);
+  assert.equal(await sendNotice(core, 'Bearer t', n), 0);
 });
 
-test('the notice goes to slurm with the caller\'s token, and a failure is only logged', async () => {
-  const n = buildNotice({ project: project(), members: [share('user', 2, 'write')] }, { project: project(), members: [] }, people);
-  const seen = [];
-  const core = { callModule: async (...args) => { seen.push(args); return { ok: true, status: 200 }; } };
-  await sendNotice(core, 'Bearer t', n);
-  assert.deepEqual(seen[0].slice(0, 4), ['Bearer t', 'slurm', 'POST', PATH]);
-  assert.equal(seen[0][4].body, n);
-  assert.equal(await sendNotice(core, null, n), null); // no token: nothing sent
-  assert.equal(await sendNotice({}, 'Bearer t', n), null); // no callModule: nothing sent
+const removal = () => buildNotice({ project: project(), members: [share('group', 7, 'write')] }, { project: project(), members: [] }, people);
+const quiet = async (fn) => {
   const warn = console.warn;
   const warned = [];
   console.warn = (m) => warned.push(m);
   try {
-    await sendNotice({ callModule: async () => ({ ok: false, status: 0, notInstalled: true }) }, 'Bearer t', n);
-    assert.equal(warned.length, 0); // slurm not installed: silent
-    await sendNotice({ callModule: async () => ({ ok: false, status: 500, error: 'down' }) }, 'Bearer t', n);
-    await sendNotice({ callModule: async () => { throw new Error('boom'); } }, 'Bearer t', n);
-    assert.equal(warned.length, 2);
+    await fn();
   } finally {
     console.warn = warn;
   }
+  return warned;
+};
+const settle = () => new Promise((resolve) => setImmediate(resolve));
+
+test('one call per person to slurm, with the caller\'s token and SLURM\'s body', async () => {
+  const seen = [];
+  const core = { callModule: async (...args) => { seen.push(args); return { ok: true, status: 200 }; } };
+  assert.equal(await sendNotice(core, 'Bearer t', removal()), 0);
+  assert.deepEqual(seen.map((a) => a.slice(0, 4)), [['Bearer t', 'slurm', 'POST', PATH], ['Bearer t', 'slurm', 'POST', PATH]]);
+  assert.deepEqual(seen.map((a) => a[4].body), [{ projectId: 12, userId: 2, access: 'none' }, { projectId: 12, userId: 3, access: 'none' }]);
+  assert.equal(await sendNotice(core, null, removal()), 0); // no token: nothing sent
+  assert.equal(await sendNotice({}, 'Bearer t', removal()), 0); // no callModule: nothing sent
+});
+
+test('slurm not installed: silent; 409 (core disagrees): logged, not tried again', async () => {
+  const waits = [];
+  const wait = async (ms) => { waits.push(ms); };
+  const warned = await quiet(async () => {
+    assert.equal(await sendNotice({ callModule: async () => ({ ok: false, status: 0, notInstalled: true }) }, 'Bearer t', removal(), { wait }), 0);
+    assert.equal(await sendNotice({ callModule: async () => ({ ok: false, status: 409, error: 'project_access_mismatch' }) }, 'Bearer t', removal(), { wait }), 0);
+    await settle();
+  });
+  assert.deepEqual(waits, []);
+  assert.equal(warned.length, 2); // one per person on the 409
+});
+
+test('a failed call is tried again later, only for the people it failed for', async () => {
+  const calls = [];
+  let failUser3 = 2;
+  const core = {
+    callModule: async (t, m, method, p, { body }) => {
+      calls.push(body.userId);
+      if (body.userId === 3 && failUser3-- > 0) return { ok: false, status: 503, error: 'busy' };
+      return { ok: true, status: 200 };
+    }
+  };
+  const waits = [];
+  const warned = await quiet(async () => {
+    assert.equal(await sendNotice(core, 'Bearer t', removal(), { wait: async (ms) => { waits.push(ms); }, delays: [1, 2, 3] }), 1);
+    for (let k = 0; k < 10; k += 1) await settle();
+  });
+  assert.deepEqual(calls, [2, 3, 3, 3]);
+  assert.deepEqual(waits, [1, 2]);
+  assert.equal(warned.length, 0);
+});
+
+test('after the last try it gives up and logs once; a thrown error counts as a failure', async () => {
+  const core = { callModule: async () => { throw new Error('boom'); } };
+  const warned = await quiet(async () => {
+    await sendNotice(core, 'Bearer t', removal(), { wait: async () => {}, delays: [1, 2] });
+    for (let k = 0; k < 20; k += 1) await settle();
+  });
+  assert.equal(warned.length, 1);
+  assert.match(warned[0], /project 12 for user\(s\) 2, 3; gave up after 3 tries/);
+});
+
+test('no retry once the backend is stopping', async () => {
+  let n = 0;
+  const core = { isShuttingDown: () => true, callModule: async () => { n += 1; return { ok: false, status: 500 }; } };
+  await quiet(async () => {
+    await sendNotice(core, 'Bearer t', removal(), { wait: async () => {}, delays: [1] });
+    for (let k = 0; k < 5; k += 1) await settle();
+  });
+  assert.equal(n, 2); // the first try only
 });
 
 test('every route that changes shares, the owner or deletes a project tells slurm', () => {
