@@ -12,6 +12,7 @@ const buildServiceRouter = require('./routes/serviceRoutes');
 const buildSampleRouter = require('./routes/sampleRoutes');
 const { createServerProjectsProvider } = require('./services/projectsProvider');
 const { ensureTemplateQuietly } = require('./services/template');
+const { registerDailyReport } = require('./dailyReport');
 
 async function createTemplateAtStartup(coreApi) {
   let conn;
@@ -41,6 +42,8 @@ module.exports = function register(coreApi) {
   if (typeof coreApi.registerProjectsProvider === 'function') {
     coreApi.registerProjectsProvider(createServerProjectsProvider(moduleApi));
   }
+  // Science's part of core's daily report (core 0.1.379 on).
+  registerDailyReport(moduleApi);
   // The Project template exists from the start, on a new and an existing install.
   // If this attempt fails, the next project list or template call tries again.
   createTemplateAtStartup(moduleApi);
