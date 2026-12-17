@@ -54,4 +54,4 @@ frontend/
 docs/                   # link to the shared docs repo
 ```
 
-Optional setting: `MODULE_SCIENCE_DATA_BASE_DIR` in core's `.env` (an absolute path). When set, each new project gets the stored path `<base>/projects/P-0001_<short-title>`.
+Data folder: set on Science's Setup tab (core page `setup`, closed unless granted; table `science_settings`); until one is saved there, `MODULE_SCIENCE_DATA_BASE_DIR` in core's `.env` counts. When there is one, each new project gets the stored path `<base>/projects/P-0001_<short-title>`.

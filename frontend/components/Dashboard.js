@@ -9,6 +9,7 @@ import ProjectsTab from './ProjectsTab';
 import MaterialsTab from './MaterialsTab';
 import RequestsTab from './RequestsTab';
 import SamplesPanel from './SamplesPanel';
+import SetupTab from './SetupTab';
 import { ui } from '../lib/ui';
 import { Help } from '../lib/help';
 import { usePageStateSafe } from '../lib/usePageStateSafe';
@@ -18,14 +19,18 @@ const TABS = [
   { key: 'projects', label: 'Projects', component: ProjectsTab },
   { key: 'materials', label: 'Materials', component: MaterialsTab },
   { key: 'samples', label: 'Sample declarations', component: SamplesPanel },
-  { key: 'requests', label: 'Project requests', component: RequestsTab }
+  { key: 'requests', label: 'Project requests', component: RequestsTab },
+  { key: 'setup', label: 'Setup', component: SetupTab }
 ];
 const TAB_KEYS = TABS.map((t) => t.key);
 // The section of the help page (docs/help/science/science.md) for each tab.
-const HELP_ANCHOR = { projects: 'projects', materials: 'materials', samples: 'samples', requests: 'requests' };
+const HELP_ANCHOR = { projects: 'projects', materials: 'materials', samples: 'samples', requests: 'requests', setup: 'setup' };
 
-// The Project requests tab also holds the approvers' list.
-const tabVisible = (pages, key) => (key === 'requests' ? pages.has(PAGES.requests) || pages.has(PAGES.approvals) : pages.has(PAGES[key]));
+// The Project requests tab also holds the approvers' list. Setup is closed unless granted.
+const tabVisible = (pages, key) => {
+  if (key === 'requests') return pages.has(PAGES.requests) || pages.has(PAGES.approvals);
+  return key === 'setup' ? pages.granted(PAGES.setup) : pages.has(PAGES[key]);
+};
 
 // What the user should know about their projects, above every tab but Requests.
 function Notices({ info, isApprover, waitingForApprover, open }) {

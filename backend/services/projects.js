@@ -4,6 +4,7 @@ const { resolveAccess, isStaff, higher, levelFromNumber, itemsLimitedTo, canWrit
 const { describeUser } = require('./people');
 const { cleanString } = require('./http');
 const { logChange } = require('./projectLog');
+const { dataFolder } = require('./settings');
 
 async function loadProjectAccess(conn, id, user) {
   const rows = await conn.query('SELECT * FROM science_projects WHERE id = ?', [id]);
@@ -182,15 +183,15 @@ async function createProject(conn, coreApi, user, body, shares = []) {
 // Gives a new project its number (P-0001) and stored folder path.
 async function assignNumber(conn, coreApi, id, title) {
   const number = `P-${String(id).padStart(4, '0')}`;
-  await conn.query('UPDATE science_projects SET number = ?, folder_path = ? WHERE id = ?', [number, folderPathFor(coreApi, number, title), id]);
+  const { folder } = await dataFolder(conn, coreApi);
+  await conn.query('UPDATE science_projects SET number = ?, folder_path = ? WHERE id = ?', [number, folderPathFor(folder, number, title), id]);
   return number;
 }
 
 // Where modules write this project's output, e.g. <base>/projects/P-0001_my-title.
 // Only a stored path: this module does not create the folder or set permissions
-// on it. null when the admin has not set MODULE_SCIENCE_DATA_BASE_DIR.
-function folderPathFor(coreApi, number, title) {
-  const base = (coreApi.getModuleConfig() || {}).DATA_BASE_DIR;
+// on it. base: the data folder (services/settings.js); null when none is set.
+function folderPathFor(base, number, title) {
   if (!base || !path.isAbsolute(base)) return null;
   return path.join(base, 'projects', `${number}_${slug(title)}`);
 }

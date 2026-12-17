@@ -57,6 +57,9 @@ function RequestForm({ coreApi, onSent }) {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const GroupPicker = coreApi.ui && coreApi.ui.GroupPicker;
+  const UserPicker = coreApi.ui && coreApi.ui.UserPicker;
+  // The PIs, as the server lists them (core's picker does not know who is one).
+  const piIds = new Set(options.pis.map((p) => p.id));
 
   useEffect(() => {
     api.get('/science/request-options').then((res) => setOptions(res.data)).catch((err) => setError(errorText(err)));
@@ -91,11 +94,14 @@ function RequestForm({ coreApi, onSent }) {
           </select>
         </>
       )}
-      <label style={ui.label}>PI (optional) <Tip coreApi={coreApi} tipKey="requests.pi" /></label>
-      <select style={{ ...ui.input, minWidth: '240px' }} value={draft.pi_user_id || ''} onChange={(e) => set('pi_user_id', Number(e.target.value) || null)}>
-        <option value="">None</option>
-        {options.pis.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
-      </select>
+      {UserPicker && (
+        // Core's picker draws the label; mayOffer (core 0.1.390) keeps it to PIs.
+        <div style={{ display: 'flex', alignItems: 'flex-start', gap: '6px', marginTop: '8px' }}>
+          <UserPicker mode="single" label="PI (optional)" value={draft.pi_user_id || null} onChange={(id) => set('pi_user_id', id)}
+            includeNoLogin mayOffer={(user) => piIds.has(Number(user.id))} />
+          <Tip coreApi={coreApi} tipKey="requests.pi" />
+        </div>
+      )}
       {error && <div style={ui.error}>{error}</div>}
       <div style={{ marginTop: '12px' }}>
         <button style={ui.button()} disabled={busy || !draft.title.trim() || !draft.description.trim()} onClick={send}>{busy ? 'Sending...' : 'Send request'}</button>

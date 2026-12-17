@@ -8,7 +8,8 @@ const PAGES = {
   materials: 'materials',
   samples: 'samples',
   requests: 'requests',
-  approvals: 'project_approvals'
+  approvals: 'project_approvals',
+  setup: 'setup'
 };
 const ALL_PAGES = Object.values(PAGES);
 
