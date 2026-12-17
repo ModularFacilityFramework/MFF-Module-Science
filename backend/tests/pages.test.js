@@ -34,8 +34,8 @@ test('the manifest declares every page the code checks, with access levels', () 
   assert.equal(manifest.accessLevels, true);
   assert.deepEqual(manifest.pages.map((p) => p.key).sort(), [...ALL_PAGES].sort());
   // Nothing changes for people until an administrator sets grants: the screens
-  // stay open (write) to everyone with Science; approving and Setup stay closed.
-  for (const p of manifest.pages) assert.equal(!!p.openByDefault, !['project_approvals', 'setup'].includes(p.key), p.key);
+  // stay open (write) to everyone with Science; approving stays closed.
+  for (const p of manifest.pages) assert.equal(!!p.openByDefault, p.key !== 'project_approvals', p.key);
   assert.deepEqual(manifest.readRoutes, [{ method: 'POST', path: '/requests/seen' }]);
 });
 

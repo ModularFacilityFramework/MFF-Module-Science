@@ -214,11 +214,3 @@ CREATE TABLE IF NOT EXISTS science_sample_people (
   KEY idx_sample_person_user (user_id),
   CONSTRAINT fk_science_sample_people_sample FOREIGN KEY (sample_id) REFERENCES science_samples(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
-
--- Science's own settings, set on its Setup tab (backend/services/settings.js).
-CREATE TABLE IF NOT EXISTS science_settings (
-  name VARCHAR(64) NOT NULL PRIMARY KEY,
-  value VARCHAR(1024) NOT NULL,
-  updated_by BIGINT NULL,
-  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
