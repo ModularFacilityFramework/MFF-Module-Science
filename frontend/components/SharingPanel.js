@@ -1,21 +1,13 @@
-// Sharing: who can open a project. Same picking style as core's user/group
-// selection - a user or a group, read by default, raised to write on request.
+// Sharing: who can open a project, as core's boxes of names: Write, Read and
+// not shared, for users and groups, each move saved at once. "Everyone" (the
+// Project template) and handing the project over are their own controls.
 // Only the owner, administrators and developers can change anything here; the
-// backend enforces it, the controls are just hidden for everyone else.
-import React, { useEffect, useMemo, useState } from 'react';
+// backend enforces it, the screen is read-only for everyone else.
+import React, { useEffect, useState } from 'react';
 import { ui, ACCESS_COLORS, ACCESS_LABELS, errorText } from '../lib/ui';
 import { Tip } from '../lib/help';
-import { usePageStateSafe } from '../lib/usePageStateSafe';
 import { projectsChanged } from '../lib/projectsChanged';
-import { useSortedRowsSafe, sortHeaders } from '../lib/sorting';
-
-const TYPE_LABELS = { user: 'User', group: 'Group', everyone: 'Everyone' };
-const HEADERS = [['label', 'Name'], ['member_type', 'Type'], ['access', 'Access']];
-const COLUMNS = {
-  label: { type: 'text' },
-  member_type: { value: (m) => TYPE_LABELS[m.member_type], type: 'text' },
-  access: { value: (m) => ACCESS_LABELS[m.access], type: 'text' }
-};
+import { SHARE_BOXES, shareChoices } from '../lib/shareBoxes';
 
 const NAMES_SHOWN = 5;
 function strandedNote(people) {
@@ -24,6 +16,8 @@ function strandedNote(people) {
   return `${names} now ${people.length === 1 ? 'has' : 'have'} no project. They will have to ask for one before they can run or record project work.`;
 }
 
+const everyoneLabel = 'Everyone (all users)';
+
 function SharingPanel({ coreApi, project, reload }) {
   const { api } = coreApi;
   const base = `/science/projects/${project.id}`;
@@ -31,60 +25,64 @@ function SharingPanel({ coreApi, project, reload }) {
   const [error, setError] = useState('');
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
-  const [savedType, setType] = usePageStateSafe(coreApi, `science.project:${project.id}.shareType`, 'user', ['user', 'group', 'everyone']);
-  // "Everyone" is offered on the Project template only, while it is not already shared that way.
-  const canAddEveryone = project.is_template && !project.members.some((m) => m.member_type === 'everyone');
-  const type = savedType === 'everyone' && !canAddEveryone ? 'user' : savedType;
-  const everyone = type === 'everyone';
-  const [search, setSearch] = usePageStateSafe(coreApi, `science.project:${project.id}.shareSearch`, '', (v) => typeof v === 'string');
-  const [pick, setPick] = useState('');
-  const [level, setLevel] = useState('read');
   const [newOwner, setNewOwner] = useState('');
-  const table = useSortedRowsSafe(coreApi, project.members, COLUMNS, { rememberAs: 'science.project.members', defaultSort: { column: 'label', direction: 'asc' } });
+  const PeopleBoxes = coreApi.ui && coreApi.ui.PeopleBoxes;
 
   useEffect(() => {
     if (!project.can_manage) return;
     api.get('/science/share-targets').then((res) => setTargets(res.data)).catch((err) => setError(errorText(err)));
   }, [api, project.can_manage]);
 
-  const taken = useMemo(() => new Set(project.members.map((m) => `${m.member_type}:${m.member_id}`)), [project.members]);
-  const options = useMemo(() => {
-    const needle = search.trim().toLowerCase();
-    if (type === 'everyone') return [];
-    const list = type === 'user' ? targets.users.filter((u) => u.id !== project.owner.id) : targets.groups;
-    return list.filter((t) => !taken.has(`${type}:${t.id}`) && (!needle || t.label.toLowerCase().includes(needle)));
-  }, [targets, type, search, taken, project.owner.id]);
-
-  function run(request) {
+  // One change, then the project again. Removing a share, or lowering it to read,
+  // happens on the move; if it leaves someone with no project, a note says who
+  // afterwards (asked before the change, when it can tell). Fails with the request's error.
+  async function change(request, rowId = null, access = null) {
     setBusy(true);
     setError('');
     setNote('');
-    return request
-      .then(() => { projectsChanged(coreApi); return reload(); })
-      .catch((err) => setError(errorText(err)))
-      .finally(() => setBusy(false));
+    try {
+      const stranded = access
+        ? await api.get(`${base}/members/${rowId}/impact`, { params: { access } }).then((res) => res.data.without_project, () => [])
+        : [];
+      await request();
+      projectsChanged(coreApi);
+      await reload();
+      if (stranded.length) setNote(strandedNote(stranded));
+    } finally {
+      setBusy(false);
+    }
   }
 
-  const add = () => run(api.post(`${base}/members`, { member_type: type, member_id: everyone ? undefined : Number(pick), access: level }).then(() => setPick('')));
-  // Removing a share, or lowering it to read, happens on click. If it leaves someone
-  // with no project, a note says who afterwards (asked before the change, when it can tell).
-  function withNote(m, access, request) {
-    setBusy(true);
-    api.get(`${base}/members/${m.id}/impact`, { params: { access } })
-      .then((res) => res.data.without_project, () => [])
-      .then((stranded) => run(request()).then(() => { if (stranded.length) setNote(strandedNote(stranded)); }));
+  // A name moved between the boxes (from/to: 'write', 'read' or null for not shared).
+  // The boxes wait for the promise and show why it failed.
+  function move(value, { item, from, to }) {
+    const row = project.members.find((m) => m.member_type === item.type && Number(m.member_id) === Number(item.id));
+    if (!row) {
+      return to ? change(() => api.post(`${base}/members`, { member_type: item.type, member_id: Number(item.id), access: to })) : reload();
+    }
+    if (!to) return change(() => api.delete(`${base}/members/${row.id}`), row.id, 'none');
+    return change(() => api.put(`${base}/members/${row.id}`, { access: to }), row.id, from === 'write' && to === 'read' ? 'read' : null);
   }
-  const setAccess = (m, access) => {
-    const request = () => api.put(`${base}/members/${m.id}`, { access });
-    if (m.access === 'write' && access === 'read') withNote(m, 'read', request);
-    else run(request());
-  };
-  const remove = (m) => withNote(m, 'none', () => api.delete(`${base}/members/${m.id}`));
+
+  const everyoneRow = project.members.find((m) => m.member_type === 'everyone');
+  function setEveryone(access) {
+    let request;
+    if (!access) request = () => api.delete(`${base}/members/everyone`);
+    else if (everyoneRow) request = () => api.put(`${base}/members/everyone`, { access });
+    else request = () => api.post(`${base}/members`, { member_type: 'everyone', access });
+    change(request).catch((err) => setError(errorText(err)));
+  }
+
   function handOver() {
     const target = targets.users.find((u) => u.id === Number(newOwner));
     if (!target) return;
-    run(api.post(`${base}/transfer`, { user_id: target.id }).then(() => setNewOwner('')));
+    change(() => api.post(`${base}/transfer`, { user_id: target.id }))
+      .then(() => setNewOwner(''))
+      .catch((err) => setError(errorText(err)));
   }
+
+  const shared = project.members.filter((m) => m.member_type !== 'everyone');
+  const inBox = (access) => shared.filter((m) => m.access === access).map((m) => ({ type: m.member_type, id: Number(m.member_id), label: m.label }));
 
   return (
     <div>
@@ -96,65 +94,48 @@ function SharingPanel({ coreApi, project, reload }) {
         Owner: <strong>{project.owner.label}</strong>. Administrators and developers can always see and manage every project. Access adds up: if someone is shared directly and through a group, the higher level applies.{project.can_manage && ' Every change here applies at once and is recorded on the History tab.'}
       </p>
 
-      {project.members.length === 0 ? (
-        <div style={ui.empty}>Not shared with anyone yet.</div>
-      ) : (
-        <div style={ui.wrapper}>
-          <table style={ui.table}>
-            <thead style={ui.thead}><tr>{sortHeaders(coreApi, table, HEADERS, ui.th)}{project.can_manage && <th style={ui.th} />}</tr></thead>
-            <tbody>
-              {table.rows.map((m) => (
-                <tr key={m.id}>
-                  <td style={ui.td}>{m.label}</td>
-                  <td style={ui.td}>{TYPE_LABELS[m.member_type]}</td>
-                  <td style={ui.td}>
-                    {project.can_manage ? (
-                      <select style={ui.input} value={m.access} disabled={busy} onChange={(e) => setAccess(m, e.target.value)}>
-                        <option value="read">Read</option>
-                        <option value="write">Write (can run jobs)</option>
-                      </select>
-                    ) : <span style={ui.chip(ACCESS_COLORS[m.access])}>{ACCESS_LABELS[m.access]}</span>}
-                  </td>
-                  {project.can_manage && <td style={ui.td}><button style={ui.button('danger')} disabled={busy} onClick={() => remove(m)}>Remove</button></td>}
-                </tr>
-              ))}
-            </tbody>
-          </table>
+      {(project.is_template || everyoneRow) && (
+        <div style={{ ...ui.toolbar, marginBottom: '12px' }}>
+          <strong style={{ fontSize: '13px' }}>{everyoneLabel}</strong>
+          {project.can_manage ? (
+            <select style={ui.input} value={everyoneRow ? everyoneRow.access : ''} disabled={busy} onChange={(e) => setEveryone(e.target.value)}>
+              <option value="">Not shared</option>
+              <option value="read">Read</option>
+              <option value="write">Write (can run jobs)</option>
+            </select>
+          ) : everyoneRow ? <span style={ui.chip(ACCESS_COLORS[everyoneRow.access])}>{ACCESS_LABELS[everyoneRow.access]}</span> : <span style={ui.meta}>Not shared</span>}
         </div>
+      )}
+
+      {!project.can_manage && shared.length === 0 ? (
+        <div style={ui.empty}>Not shared with any user or group.</div>
+      ) : PeopleBoxes ? (
+        <>
+          {project.can_manage && !project.is_personal && (
+            <div><strong style={{ fontSize: '13px' }}>Share with</strong> <Tip coreApi={coreApi} tipKey="sharing.level" anchor="sharing" /></div>
+          )}
+          <PeopleBoxes
+            boxes={SHARE_BOXES}
+            value={{ write: inBox('write'), read: inBox('read') }}
+            onChange={move}
+            choices={project.can_manage && !project.is_personal ? shareChoices(targets, project.owner.id) : []}
+            outTitle="Not shared"
+            readOnly={!project.can_manage}
+          />
+        </>
+      ) : (
+        <div style={ui.hint}>Showing and changing shares needs MFF core 0.1.389 or newer.</div>
       )}
 
       {project.can_manage && !project.is_personal && (
         <div style={{ marginTop: '16px' }}>
-          <strong style={{ fontSize: '13px' }}>Share with</strong> <Tip coreApi={coreApi} tipKey="sharing.level" anchor="sharing" />
+          <strong style={{ fontSize: '13px' }}>Hand the project over</strong> <Tip coreApi={coreApi} tipKey="sharing.hand_over" anchor="sharing" />
           <div style={{ ...ui.toolbar, marginTop: '8px' }}>
-            <select style={ui.input} value={type} onChange={(e) => { setType(e.target.value); setPick(''); }}>
-              <option value="user">A user</option>
-              <option value="group">A group</option>
-              {canAddEveryone && <option value="everyone">Everyone</option>}
+            <select style={{ ...ui.input, minWidth: '240px' }} value={newOwner} onChange={(e) => setNewOwner(e.target.value)}>
+              <option value="">New owner...</option>
+              {targets.users.filter((u) => u.id !== project.owner.id).map((u) => <option key={u.id} value={u.id}>{u.label}</option>)}
             </select>
-            {!everyone && <input style={ui.input} placeholder="Search" value={search} onChange={(e) => setSearch(e.target.value)} />}
-            {!everyone && (
-              <select style={{ ...ui.input, minWidth: '240px' }} value={pick} onChange={(e) => setPick(e.target.value)}>
-                <option value="">{options.length ? 'Choose...' : 'Nobody left to add'}</option>
-                {options.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
-              </select>
-            )}
-            <select style={ui.input} value={level} onChange={(e) => setLevel(e.target.value)}>
-              <option value="read">Read</option>
-              <option value="write">Write (can run jobs)</option>
-            </select>
-            <button style={ui.button()} disabled={busy || (!everyone && !pick)} onClick={add}>Add</button>
-          </div>
-
-          <div style={{ marginTop: '16px' }}>
-            <strong style={{ fontSize: '13px' }}>Hand the project over</strong> <Tip coreApi={coreApi} tipKey="sharing.hand_over" anchor="sharing" />
-            <div style={{ ...ui.toolbar, marginTop: '8px' }}>
-              <select style={{ ...ui.input, minWidth: '240px' }} value={newOwner} onChange={(e) => setNewOwner(e.target.value)}>
-                <option value="">New owner...</option>
-                {targets.users.filter((u) => u.id !== project.owner.id).map((u) => <option key={u.id} value={u.id}>{u.label}</option>)}
-              </select>
-              <button style={ui.button('secondary')} disabled={busy || !newOwner} onClick={handOver}>Hand over</button>
-            </div>
+            <button style={ui.button('secondary')} disabled={busy || !newOwner} onClick={handOver}>Hand over</button>
           </div>
         </div>
       )}

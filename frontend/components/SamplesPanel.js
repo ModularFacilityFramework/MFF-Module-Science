@@ -40,30 +40,24 @@ const EMPTY = { id: null, project_id: '', sample_name: '', function: '', source_
 const ids = (v) => Array.isArray(v) && v.every((n) => Number.isInteger(n));
 const validDraft = (d) => d === null || (d && typeof d === 'object' && typeof d.sample_name === 'string' && ids(d.pi_ids) && ids(d.user_ids));
 
-// Chosen people as a list with Remove, and a picker to add more.
-function PeoplePicker({ coreApi, label, tipKey, options, chosen, onChange, emptyText }) {
-  const [pick, setPick] = useState('');
-  const byId = new Map(options.map((o) => [o.id, o]));
-  const left = options.filter((o) => !chosen.includes(o.id));
+// The people of one kind on a declaration, in core's boxes of names (core 0.1.389).
+function PeopleChoice({ coreApi, label, boxTitle, tipKey, options, chosen, onChange }) {
+  const PeopleBoxes = coreApi.ui && coreApi.ui.PeopleBoxes;
+  const byId = new Map(options.map((o) => [o.id, o.label]));
   return (
     <div>
       <label style={ui.label}>{label} <Tip coreApi={coreApi} tipKey={tipKey} /></label>
-      <div style={{ ...ui.toolbar, marginBottom: '4px' }}>
-        {chosen.length === 0 && <span style={ui.meta}>Nobody chosen.</span>}
-        {chosen.map((id) => (
-          <span key={id} style={{ ...ui.text, border: '1px solid var(--line)', borderRadius: '3px', padding: '2px 6px' }}>
-            {byId.has(id) ? byId.get(id).label : `User #${id}`}
-            <button style={{ ...ui.linkButton, marginLeft: '6px' }} aria-label="Remove" onClick={() => onChange(chosen.filter((x) => x !== id))}>&times;</button>
-          </span>
-        ))}
-      </div>
-      <div style={ui.toolbar}>
-        <select style={{ ...ui.input, minWidth: '260px' }} value={pick} onChange={(e) => setPick(e.target.value)}>
-          <option value="">{left.length ? 'Choose...' : emptyText}</option>
-          {left.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
-        </select>
-        <button style={ui.button('secondary')} disabled={!pick} onClick={() => { onChange([...chosen, Number(pick)]); setPick(''); }}>Add</button>
-      </div>
+      {PeopleBoxes ? (
+        <PeopleBoxes
+          boxes={[{ key: 'chosen', title: boxTitle, main: true, empty: 'Nobody chosen.' }]}
+          value={{ chosen: chosen.map((id) => ({ type: 'user', id, label: byId.get(id) || `User #${id}` })) }}
+          onChange={(value) => onChange(value.chosen.map((p) => Number(p.id)))}
+          choices={options.map((o) => ({ type: 'user', id: o.id, name: o.label }))}
+          outTitle="Not chosen"
+        />
+      ) : (
+        <div style={ui.hint}>Choosing people needs MFF core 0.1.389 or newer.</div>
+      )}
     </div>
   );
 }
@@ -96,10 +90,10 @@ function SampleForm({ coreApi, draft, setDraft, choices, fixedProject, onSave, o
       {text('function', 'Function', 'samples.function', 255)}
       {text('source_organism', 'Source organism', 'samples.source_organism', 255)}
       {text('expression_organism', 'Expression organism', 'samples.expression_organism', 255)}
-      <PeoplePicker coreApi={coreApi} label="Principal investigators (PIs)" tipKey="samples.pis" options={withKept(choices.pis, draft.kept_pis)} chosen={draft.pi_ids}
-        onChange={(v) => set('pi_ids', v)} emptyText="No more PIs to add" />
-      <PeoplePicker coreApi={coreApi} label="Users" tipKey="samples.users" options={withKept(choices.users, draft.kept_users)} chosen={draft.user_ids}
-        onChange={(v) => set('user_ids', v)} emptyText="No more people to add" />
+      <PeopleChoice coreApi={coreApi} label="Principal investigators (PIs)" boxTitle="PIs" tipKey="samples.pis" options={withKept(choices.pis, draft.kept_pis)}
+        chosen={draft.pi_ids} onChange={(v) => set('pi_ids', v)} />
+      <PeopleChoice coreApi={coreApi} label="Users" boxTitle="Users" tipKey="samples.users" options={withKept(choices.users, draft.kept_users)}
+        chosen={draft.user_ids} onChange={(v) => set('user_ids', v)} />
       <div style={{ marginTop: '12px' }}>
         <button style={ui.button()} disabled={saving || !draft.sample_name.trim() || !draft.project_id} onClick={onSave}>{saving ? 'Saving...' : draft.id ? 'Save' : 'Create'}</button>
         <button style={{ ...ui.button('secondary'), marginLeft: '6px' }} onClick={onCancel}>Cancel</button>

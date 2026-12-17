@@ -162,16 +162,16 @@ function ProjectPage({ coreApi, projectId, onBack }) {
   const onBackRef = useRef(onBack);
   onBackRef.current = onBack;
 
-  const load = useCallback(() => {
+  const load = useCallback(() => (
     api.get(`/science/projects/${projectId}`)
       .then((res) => { setProject(res.data); setError(''); })
       .catch((err) => {
         // Deleted, or the user lost access: forget the saved selection and show the list again.
         if (err && err.response && err.response.status === 404) onBackRef.current();
         else setError(errorText(err));
-      });
-  }, [api, projectId]);
-  useEffect(load, [load]);
+      })
+  ), [api, projectId]);
+  useEffect(() => { load(); }, [load]);
 
   // The History tab is for those who manage the project; a saved choice falls back quietly.
   const tabs = SUBTABS.filter(([key]) => key !== 'history' || (project && project.can_manage));
