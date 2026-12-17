@@ -57,14 +57,6 @@ test('private materials only go into their owner\'s projects, public ones anywhe
   assert.equal(a.materialLinkableTo({ visibility: 'private', owner_user_id: 99 }, project), false);
 });
 
-test('private materials are visible to their owner and staff only', () => {
-  const m = { visibility: 'private', owner_user_id: 20 };
-  assert.equal(a.materialVisibleTo(m, user()), true);
-  assert.equal(a.materialVisibleTo(m, user({ id: 21 })), false);
-  assert.equal(a.materialVisibleTo(m, user({ id: 21, roles: ['administrator'] })), true);
-  assert.equal(a.materialVisibleTo({ ...m, visibility: 'public' }, user({ id: 21 })), true);
-});
-
 test('item links must be in-app paths', () => {
   assert.equal(cleanLink('/abcfold?job=12'), '/abcfold?job=12');
   assert.equal(cleanLink(''), null);

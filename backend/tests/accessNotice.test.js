@@ -10,7 +10,7 @@ const users = [user(1), user(2, { group_id: 7 }), user(3, { group_id: 7 }), user
 const people = { users, usersById: new Map(users.map((u) => [u.id, u])) };
 const project = (over = {}) => ({ id: 12, number: 'P-0012', owner_user_id: 1, everyone_access: null, ...over });
 const share = (type, id, access) => ({ member_type: type, member_id: id, access });
-const changes = (n) => n.changes.map((c) => [c.user_id, c.was, c.access]);
+const changes = (n) => n.changes.map((c) => [c.user_id, c.access]);
 
 test('access per person: the owner counts as write, roles and no-login records are left out', () => {
   const map = accessByUser(project(), [share('user', 2, 'read')], people);
@@ -19,41 +19,38 @@ test('access per person: the owner counts as write, roles and no-login records a
 
 test('removing a share: that person goes to none', () => {
   const n = buildNotice({ project: project(), members: [share('user', 2, 'write')] }, { project: project(), members: [] }, people);
-  assert.deepEqual(changes(n), [[2, 'write', 'none']]);
-  assert.deepEqual([n.project_id, n.number, n.owner_id, n.previous_owner_id, n.deleted], [12, 'P-0012', 1, null, false]);
-  assert.equal(n.changes[0].username, 'u2');
+  assert.deepEqual(changes(n), [[2, 'none']]);
+  assert.equal(n.project_id, 12);
 });
 
 test('write lowered to read, and a share added', () => {
   const lowered = buildNotice({ project: project(), members: [share('user', 2, 'write')] }, { project: project(), members: [share('user', 2, 'read')] }, people);
-  assert.deepEqual(changes(lowered), [[2, 'write', 'read']]);
+  assert.deepEqual(changes(lowered), [[2, 'read']]);
   const added = buildNotice({ project: project(), members: [] }, { project: project(), members: [share('user', 3, 'write')] }, people);
-  assert.deepEqual(changes(added), [[3, 'none', 'write']]);
+  assert.deepEqual(changes(added), [[3, 'write']]);
 });
 
 test('a group share covers every member of the group; a personal share above it stays', () => {
   const before = { project: project(), members: [share('group', 7, 'write'), share('user', 3, 'read')] };
   const n = buildNotice(before, { project: project(), members: [share('user', 3, 'read')] }, people);
-  assert.deepEqual(changes(n), [[2, 'write', 'none'], [3, 'write', 'read']]);
+  assert.deepEqual(changes(n), [[2, 'none'], [3, 'read']]);
 });
 
 test('"everyone" removed from the Project template: everybody but the owner goes to none', () => {
   const n = buildNotice({ project: project({ everyone_access: 'read' }), members: [] }, { project: project(), members: [] }, people);
-  assert.deepEqual(changes(n), [[2, 'read', 'none'], [3, 'read', 'none'], [4, 'read', 'none']]);
+  assert.deepEqual(changes(n), [[2, 'none'], [3, 'none'], [4, 'none']]);
 });
 
 test('hand-over: the new owner gets write, the old one keeps write as a member; both are sent', () => {
   const before = { project: project(), members: [share('user', 2, 'read')] };
   const after = { project: project({ owner_user_id: 2 }), members: [share('user', 1, 'write')] };
   const n = buildNotice(before, after, people);
-  assert.deepEqual(changes(n), [[2, 'read', 'write'], [1, 'write', 'write']]);
-  assert.deepEqual([n.owner_id, n.previous_owner_id], [2, 1]);
+  assert.deepEqual(changes(n), [[2, 'write'], [1, 'write']]);
 });
 
 test('delete: every member goes to none, the owner keeps their own storage', () => {
   const n = buildNotice({ project: project(), members: [share('group', 7, 'read'), share('user', 4, 'write')] }, null, people);
-  assert.deepEqual(changes(n), [[2, 'read', 'none'], [3, 'read', 'none'], [4, 'write', 'none']]);
-  assert.equal(n.deleted, true);
+  assert.deepEqual(changes(n), [[2, 'none'], [3, 'none'], [4, 'none']]);
 });
 
 test('nothing changed: nothing is sent', async () => {

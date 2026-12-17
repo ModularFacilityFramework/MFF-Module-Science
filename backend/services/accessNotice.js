@@ -16,7 +16,7 @@
 // also rechecks everything it gave against core every 10 minutes, which covers a
 // dropped call and changes made in core (someone leaving a group, deactivated).
 //
-// buildNotice works out who changed: access and was are what the person's own shares, their
+// buildNotice works out who changed: access is what the person's own shares, their
 // group's and "everyone" give them (the owner counts as write). Administrator and
 // developer roles are left out: they see every project in the app, which does not
 // mean they need file access. No-login records have no Linux account and are left
@@ -46,35 +46,23 @@ function accessByUser(project, members, people) {
 // everyone else goes to none.
 function buildNotice(before, after, people) {
   const was = before.project;
-  const deleted = !after;
-  const now = deleted ? { project: { ...was, everyone_access: null }, members: [] } : after;
+  const now = after || { project: { ...was, everyone_access: null }, members: [] };
   const a = accessByUser(was, before.members, people);
   const b = accessByUser(now.project, now.members, people);
   const changes = [];
   for (const [userId, old] of a) {
     const level = b.get(userId) || 'none';
-    if (level !== old) {
-      const u = people.usersById.get(userId);
-      changes.push({ user_id: userId, username: u ? u.username : null, access: level, was: old });
-    }
+    if (level !== old) changes.push({ user_id: userId, access: level });
   }
   const ownerId = Number(now.project.owner_user_id);
   const previous = Number(was.owner_user_id);
   if (previous !== ownerId) {
     for (const id of [previous, ownerId]) {
       if (changes.some((c) => c.user_id === id) || !b.has(id)) continue;
-      const u = people.usersById.get(id);
-      changes.push({ user_id: id, username: u ? u.username : null, access: b.get(id), was: a.get(id) || 'none' });
+      changes.push({ user_id: id, access: b.get(id) });
     }
   }
-  return {
-    project_id: Number(was.id),
-    number: was.number || null,
-    owner_id: ownerId,
-    previous_owner_id: previous === ownerId ? null : previous,
-    deleted,
-    changes
-  };
+  return { project_id: Number(was.id), changes };
 }
 
 // One call; true when there is nothing more to do (done, slurm not installed, or a

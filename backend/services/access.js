@@ -63,11 +63,6 @@ function materialLinkableTo(material, project) {
   return material.visibility === 'public' || Number(material.owner_user_id) === Number(project.owner_user_id);
 }
 
-// Who sees a material at all: its owner, anyone when public, staff always.
-function materialVisibleTo(material, user) {
-  return material.visibility === 'public' || Number(material.owner_user_id) === Number(user.id) || isStaff(user);
-}
-
 module.exports = {
   STAFF_ROLES,
   RANK,
@@ -80,6 +75,5 @@ module.exports = {
   canManage,
   levelFromNumber,
   itemsLimitedTo,
-  materialLinkableTo,
-  materialVisibleTo
+  materialLinkableTo
 };

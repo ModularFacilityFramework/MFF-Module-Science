@@ -5,7 +5,7 @@
 // until they have seen it (seen_by_requester).
 const { HttpError, cleanString, parseId } = require('./http');
 const { isStaff } = require('./access');
-const { describeUser, userLabel } = require('./people');
+const { describeUser } = require('./people');
 const { insertProject } = require('./projects');
 const { projectStatus } = require('./membership');
 
@@ -23,7 +23,7 @@ function requestOptions(people) {
       .sort((a, b) => a.label.toLowerCase().localeCompare(b.label.toLowerCase())),
     pis: people.users
       .filter((u) => u.is_pi && !u.registration_pending && u.status !== 'inactive')
-      .map((u) => ({ id: Number(u.id), label: userLabel(u) }))
+      .map((u) => ({ id: Number(u.id) }))
   };
 }
 
