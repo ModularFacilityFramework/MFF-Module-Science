@@ -32,7 +32,7 @@ function DeletePanel({ coreApi, project, onDeleted }) {
     <div style={{ borderTop: '1px solid var(--line)', marginTop: '16px', paddingTop: '10px' }}>
       {error && <div className="mff-error">{error}</div>}
       {preview === null ? (
-        <button className="mff-btn mff-btn-danger mff-btn-small" disabled={busy} onClick={open}>Delete project...</button>
+        <button className="mff-btn mff-btn-danger" disabled={busy} onClick={open}>Delete project...</button>
       ) : (
         <div className="mff-box mff-box-danger">
           <strong className="mff-danger-text">Delete {preview.number} &middot; {preview.title} for good</strong>
@@ -55,8 +55,8 @@ function DeletePanel({ coreApi, project, onDeleted }) {
           </div>
           <input className="mff-input" value={typed} onChange={(e) => setTyped(e.target.value)} placeholder={preview.number} />
           <div style={{ marginTop: '10px' }}>
-            <button className="mff-btn mff-btn-danger mff-btn-small" disabled={busy || !matches} onClick={remove}>{busy ? 'Deleting...' : 'Delete for good'}</button>
-            <button className="mff-btn mff-btn-small" style={{ marginLeft: '6px' }} disabled={busy} onClick={() => setPreview(null)}>Cancel</button>
+            <button className="mff-btn mff-btn-danger" disabled={busy || !matches} onClick={remove}>{busy ? 'Deleting...' : 'Delete for good'}</button>
+            <button className="mff-btn" style={{ marginLeft: '6px' }} disabled={busy} onClick={() => setPreview(null)}>Cancel</button>
           </div>
         </div>
       )}

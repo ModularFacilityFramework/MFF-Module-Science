@@ -86,7 +86,7 @@ function RequestForm({ coreApi, onSent }) {
       </div>
       {error && <div className="mff-error">{error}</div>}
       <div style={{ marginTop: '12px' }}>
-        <button className="mff-btn mff-btn-primary mff-btn-small" disabled={busy || !draft.title.trim() || !draft.description.trim()} onClick={send}>{busy ? 'Sending...' : 'Send request'}</button>
+        <button className="mff-btn mff-btn-primary" disabled={busy || !draft.title.trim() || !draft.description.trim()} onClick={send}>{busy ? 'Sending...' : 'Send request'}</button>
       </div>
     </div>
   );

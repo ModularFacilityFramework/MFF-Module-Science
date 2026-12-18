@@ -131,7 +131,7 @@ function SharingPanel({ coreApi, project, reload }) {
               <option value="">New owner...</option>
               {targets.users.filter((u) => u.id !== project.owner.id).map((u) => <option key={u.id} value={u.id}>{u.label}</option>)}
             </select>
-            <button className="mff-btn mff-btn-small" disabled={busy || !newOwner} onClick={handOver}>Hand over</button>
+            <button className="mff-btn" disabled={busy || !newOwner} onClick={handOver}>Hand over</button>
           </div>
         </div>
       )}

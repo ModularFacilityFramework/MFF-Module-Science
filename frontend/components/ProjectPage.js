@@ -111,14 +111,14 @@ function OverviewPanel({ coreApi, project, reload, onDeleted }) {
         <div>
           <div className="mff-box-title" style={{ margin: '0 0 6px' }}>{project.title}</div>
           <div style={{ whiteSpace: 'pre-wrap', marginBottom: '10px' }}>{project.description || <span className="mff-muted" style={{ fontStyle: 'italic' }}>No description.</span>}</div>
-          {project.can_manage && <button className="mff-btn mff-btn-primary mff-btn-small" onClick={() => setDraft({ title: project.title, description: project.description || '' })}>Edit</button>}
+          {project.can_manage && <button className="mff-btn mff-btn-primary" onClick={() => setDraft({ title: project.title, description: project.description || '' })}>Edit</button>}
           {project.can_manage && !project.is_personal && (
-            <button className="mff-btn mff-btn-small" style={{ marginLeft: '6px' }} disabled={saving} onClick={() => save({ archived: !project.archived })}>
+            <button className="mff-btn" style={{ marginLeft: '6px' }} disabled={saving} onClick={() => save({ archived: !project.archived })}>
               {project.archived ? 'Restore from archive' : 'Archive'}
             </button>
           )}
           {project.can_mark_personal && (
-            <button className="mff-btn mff-btn-small" style={{ marginLeft: '6px' }} disabled={saving} onClick={markAll}>Make this my ALL place</button>
+            <button className="mff-btn" style={{ marginLeft: '6px' }} disabled={saving} onClick={markAll}>Make this my ALL place</button>
           )}
           {project.is_personal && <div className="mff-hint" style={{ display: 'block', marginTop: '10px' }}>This is an ALL place: it is for its owner only, and cannot be shared, handed over, archived or deleted.</div>}
         </div>
@@ -129,8 +129,8 @@ function OverviewPanel({ coreApi, project, reload, onDeleted }) {
           <label className="mff-label">Description</label>
           <textarea className="mff-input" rows={5} value={draft.description} onChange={(e) => setDraft({ ...draft, description: e.target.value })} />
           <div style={{ marginTop: '10px' }}>
-            <button className="mff-btn mff-btn-primary mff-btn-small" disabled={saving || !draft.title.trim()} onClick={() => save({ title: draft.title, description: draft.description }, resetDraft)}>{saving ? 'Saving...' : 'Save'}</button>
-            <button className="mff-btn mff-btn-small" style={{ marginLeft: '6px' }} onClick={resetDraft}>Cancel</button>
+            <button className="mff-btn mff-btn-primary" disabled={saving || !draft.title.trim()} onClick={() => save({ title: draft.title, description: draft.description }, resetDraft)}>{saving ? 'Saving...' : 'Save'}</button>
+            <button className="mff-btn" style={{ marginLeft: '6px' }} onClick={resetDraft}>Cancel</button>
           </div>
         </div>
       )}

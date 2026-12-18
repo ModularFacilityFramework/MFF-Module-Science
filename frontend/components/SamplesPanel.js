@@ -86,8 +86,8 @@ function SampleForm({ coreApi, draft, setDraft, choices, fixedProject, onSave, o
       <PeopleChoice coreApi={coreApi} label="Users" boxTitle="Users" tipKey="samples.users" options={withKept(choices.users, draft.kept_users)}
         chosen={draft.user_ids} onChange={(v) => set('user_ids', v)} />
       <div style={{ marginTop: '12px' }}>
-        <button className="mff-btn mff-btn-primary mff-btn-small" disabled={saving || !draft.sample_name.trim() || !draft.project_id} onClick={onSave}>{saving ? 'Saving...' : draft.id ? 'Save' : 'Create'}</button>
-        <button className="mff-btn mff-btn-small" style={{ marginLeft: '6px' }} onClick={onCancel}>Cancel</button>
+        <button className="mff-btn mff-btn-primary" disabled={saving || !draft.sample_name.trim() || !draft.project_id} onClick={onSave}>{saving ? 'Saving...' : draft.id ? 'Save' : 'Create'}</button>
+        <button className="mff-btn" style={{ marginLeft: '6px' }} onClick={onCancel}>Cancel</button>
       </div>
     </div>
   );
@@ -194,7 +194,7 @@ function SamplesPanel({ coreApi, projectId = null, canWrite = true }) {
         <SampleForm coreApi={coreApi} draft={draft} setDraft={setDraft} choices={choices} fixedProject={!!projectId} onSave={save} onCancel={resetDraft} saving={saving} />
       )}
       <div className="mff-toolbar">
-        {draft === null && canAdd && <button className="mff-btn mff-btn-primary mff-btn-small" onClick={startNew}>+ New sample declaration</button>}
+        {draft === null && canAdd && <button className="mff-btn mff-btn-primary" onClick={startNew}>+ New sample declaration</button>}
         <input className="mff-input" style={{ minWidth: '240px' }} placeholder="Search sample, organism, PI, user" value={search} onChange={(e) => setSearch(e.target.value)} />
         {!projectId && (
           <select className="mff-input" value={activeFilter} onChange={(e) => setProjectFilter(e.target.value)}>

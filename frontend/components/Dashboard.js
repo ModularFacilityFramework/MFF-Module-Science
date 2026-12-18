@@ -44,7 +44,7 @@ function Notices({ info, isApprover, waitingForApprover, open }) {
   }
   return lines.map(([key, text, button]) => (
     <div key={key} className="mff-hint" style={{ display: 'block' }}>
-      {text} <button className="mff-btn mff-btn-primary mff-btn-small" style={{ marginLeft: '8px' }} onClick={open}>{button}</button>
+      {text} <button className="mff-btn mff-btn-primary" style={{ marginLeft: '8px' }} onClick={open}>{button}</button>
     </div>
   ));
 }

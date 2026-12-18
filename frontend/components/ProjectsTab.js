@@ -69,7 +69,7 @@ function ProjectList({ coreApi, onOpen, canCreate, refresh }) {
         <input className="mff-input" style={{ minWidth: '220px' }} placeholder="Search number, title or owner" value={search} onChange={(e) => setSearch(e.target.value)} />
         <label className="mff-meta"><input type="checkbox" checked={archived} onChange={(e) => setArchived(e.target.checked)} /> Show archived <coreApi.ui.HelpTip module="science" tab="science" tipKey="projects.show_archived" /></label>
         <span style={{ flex: 1 }} />
-        {canCreate && draft === null && <button className="mff-btn mff-btn-primary mff-btn-small" onClick={() => setDraft({ title: '', description: '', shares: [] })}>+ New project</button>}
+        {canCreate && draft === null && <button className="mff-btn mff-btn-primary" onClick={() => setDraft({ title: '', description: '', shares: [] })}>+ New project</button>}
       </div>
 
       {canCreate && draft !== null && (
@@ -81,8 +81,8 @@ function ProjectList({ coreApi, onOpen, canCreate, refresh }) {
           <textarea className="mff-input" rows={3} value={draft.description} onChange={(e) => setDraft({ ...draft, description: e.target.value })} />
           <ShareChooser coreApi={coreApi} ownerId={myId} shares={draft.shares || []} onChange={(shares) => setDraft({ ...draft, shares })} />
           <div style={{ marginTop: '10px' }}>
-            <button className="mff-btn mff-btn-primary mff-btn-small" disabled={saving || !draft.title.trim()} onClick={create}>{saving ? 'Creating...' : 'Create'}</button>
-            <button className="mff-btn mff-btn-small" style={{ marginLeft: '6px' }} onClick={resetDraft}>Cancel</button>
+            <button className="mff-btn mff-btn-primary" disabled={saving || !draft.title.trim()} onClick={create}>{saving ? 'Creating...' : 'Create'}</button>
+            <button className="mff-btn" style={{ marginLeft: '6px' }} onClick={resetDraft}>Cancel</button>
           </div>
         </div>
       )}

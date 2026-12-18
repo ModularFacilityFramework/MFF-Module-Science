@@ -60,8 +60,8 @@ function MaterialForm({ coreApi, form, setForm, onSave, onCancel, saving }) {
         <option value="public">Public - others can find it and use it in their projects</option>
       </select>
       <div style={{ marginTop: '10px' }}>
-        <button className="mff-btn mff-btn-primary mff-btn-small" disabled={saving || !form.name.trim()} onClick={onSave}>{saving ? 'Saving...' : 'Save'}</button>
-        <button className="mff-btn mff-btn-small" style={{ marginLeft: '6px' }} onClick={onCancel}>Cancel</button>
+        <button className="mff-btn mff-btn-primary" disabled={saving || !form.name.trim()} onClick={onSave}>{saving ? 'Saving...' : 'Save'}</button>
+        <button className="mff-btn" style={{ marginLeft: '6px' }} onClick={onCancel}>Cancel</button>
       </div>
     </div>
   );
@@ -133,7 +133,7 @@ function MaterialsTab({ coreApi }) {
         </select>
         <input className="mff-input" style={{ minWidth: '220px' }} placeholder="Search name, UniProt or owner" value={search} onChange={(e) => setSearch(e.target.value)} />
         <span style={{ flex: 1 }} />
-        {canWritePage && form === null && <button className="mff-btn mff-btn-primary mff-btn-small" onClick={() => setForm({ ...EMPTY, kind: kind === 'all' ? 'protein' : kind })}>+ New record</button>}
+        {canWritePage && form === null && <button className="mff-btn mff-btn-primary" onClick={() => setForm({ ...EMPTY, kind: kind === 'all' ? 'protein' : kind })}>+ New record</button>}
       </div>
 
       {form !== null && <MaterialForm coreApi={coreApi} form={form} setForm={setForm} onSave={save} onCancel={resetForm} saving={saving} />}
