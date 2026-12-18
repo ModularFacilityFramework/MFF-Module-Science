@@ -9,7 +9,6 @@ import ProjectsTab from './ProjectsTab';
 import MaterialsTab from './MaterialsTab';
 import RequestsTab from './RequestsTab';
 import SamplesPanel from './SamplesPanel';
-import { chip } from '../lib/ui';
 import { usePageAccess, PAGES } from '../lib/access';
 
 const TABS = [
@@ -73,14 +72,12 @@ function Dashboard({ coreApi }) {
 
   return (
     <div>
-      <div className="mff-tabs mff-subtabs" role="tablist">
-        {tabs.map((tab) => (
-          <button key={tab.key} type="button" className="mff-tab" role="tab" aria-selected={tab.key === current.key} onClick={() => setActiveTab(tab.key)}>
-            {tab.label}{tab.key === 'requests' && isApprover && waitingForApprover > 0 && <span className={chip('warn')}>{waitingForApprover}</span>}
-          </button>
-        ))}
-        <span className="mff-spacer" />
-        <div style={{ alignSelf: 'center', padding: '0 8px' }}><coreApi.ui.HelpIcon module="science" page="science" anchor={HELP_ANCHOR[current.key]} label={current.label} /></div>
+      <div className="mff-toolbar">
+        <div style={{ flex: 1 }}>
+          <coreApi.ui.Tabs subtabs label="Science" value={current.key} onChange={setActiveTab}
+            tabs={tabs.map((tab) => ({ key: tab.key, label: tab.label, count: tab.key === 'requests' && isApprover && waitingForApprover > 0 ? waitingForApprover : undefined }))} />
+        </div>
+        <coreApi.ui.HelpIcon module="science" page="science" anchor={HELP_ANCHOR[current.key]} label={current.label} />
       </div>
       <div style={{ paddingTop: '10px' }}>
         {current.key !== 'requests' && tabVisible(pages, 'requests') && <Notices info={info} isApprover={isApprover} waitingForApprover={waitingForApprover} open={() => setActiveTab('requests')} />}

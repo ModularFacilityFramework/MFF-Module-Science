@@ -204,10 +204,11 @@ function ProjectPage({ coreApi, projectId, onBack }) {
         </div>
         {!shownProject.can_write && <div className="mff-hint">{shownProject.page_read_only ? 'You have read-only access to Projects.' : 'You can view this project but not add to it.'}</div>}
       </div>
-      <div className="mff-tabs mff-subtabs" role="tablist" style={{ marginBottom: '10px' }}>
-        {tabs.map(([key, label]) => <button key={key} type="button" className="mff-tab" role="tab" aria-selected={shown === key} onClick={() => setTab(key)}>{label}</button>)}
-        <span className="mff-spacer" />
-        <div style={{ alignSelf: 'center', padding: '0 8px' }}><coreApi.ui.HelpIcon module="science" page="science" anchor={HELP_ANCHOR[shown]} label={(tabs.find(([key]) => key === shown) || [])[1]} /></div>
+      <div className="mff-toolbar" style={{ marginBottom: '10px' }}>
+        <div style={{ flex: 1 }}>
+          <coreApi.ui.Tabs subtabs label="Project" tabs={tabs.map(([key, label]) => ({ key, label }))} value={shown} onChange={setTab} />
+        </div>
+        <coreApi.ui.HelpIcon module="science" page="science" anchor={HELP_ANCHOR[shown]} label={(tabs.find(([key]) => key === shown) || [])[1]} />
       </div>
       {shown === 'overview' && <OverviewPanel coreApi={coreApi} project={shownProject} reload={load} onDeleted={deleted} />}
       {shown === 'items' && <ItemsPanel coreApi={coreApi} project={shownProject} />}
