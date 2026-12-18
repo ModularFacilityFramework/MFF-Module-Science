@@ -1,7 +1,7 @@
 // A project's history: who did what and when (creation, sharing, hand-over,
 // rename, archive). Owner, administrators and developers only.
 import React, { useEffect, useMemo, useState } from 'react';
-import { ui, errorText } from '../lib/ui';
+import { errorText } from '../lib/ui';
 
 const HEADERS = [['created_at', 'When'], ['actor_label', 'Who'], ['text', 'What']];
 const COLUMNS = {
@@ -30,29 +30,29 @@ function HistoryPanel({ coreApi, project }) {
 
   return (
     <div>
-      {error && <div style={ui.error}>{error}</div>}
-      <div style={ui.toolbar}>
-        <input style={{ ...ui.input, minWidth: '220px' }} placeholder="Search who or what" value={search} onChange={(e) => setSearch(e.target.value)} />
-        <span style={ui.meta}>Recorded from Science 0.1.20 on; earlier changes were not recorded.</span>
+      {error && <div className="mff-error">{error}</div>}
+      <div className="mff-toolbar">
+        <input className="mff-input" style={{ minWidth: '220px' }} placeholder="Search who or what" value={search} onChange={(e) => setSearch(e.target.value)} />
+        <span className="mff-meta">Recorded from Science 0.1.20 on; earlier changes were not recorded.</span>
       </div>
       {rows === null ? (
-        <div style={ui.loading}>Loading...</div>
+        <div className="mff-loading">Loading...</div>
       ) : filtered.length === 0 ? (
-        <div style={ui.empty}>Nothing recorded yet.</div>
+        <div className="mff-empty">Nothing recorded yet.</div>
       ) : (
-        <div style={ui.wrapper}>
-          <table style={ui.table}>
-            <thead style={ui.thead}><tr>{HEADERS.map(([key, label, tipKey]) => (
-                <coreApi.ui.SortHeader key={key} table={table} column={key} label={label} style={ui.th}>
+        <div className="mff-table-wrap">
+          <table className="mff-table">
+            <thead><tr>{HEADERS.map(([key, label, tipKey]) => (
+                <coreApi.ui.SortHeader key={key} table={table} column={key} label={label}>
                   {tipKey ? <coreApi.ui.HelpTip module="science" tab="science" tipKey={tipKey}>{label}</coreApi.ui.HelpTip> : label}
                 </coreApi.ui.SortHeader>
               ))}</tr></thead>
             <tbody>
               {table.rows.map((r) => (
                 <tr key={r.id}>
-                  <td style={{ ...ui.td, whiteSpace: 'nowrap' }}>{coreApi.dates.formatDateTime(r.created_at, '')}</td>
-                  <td style={ui.td}>{r.actor_label}</td>
-                  <td style={ui.td}>{r.text}</td>
+                  <td style={{ whiteSpace: 'nowrap' }}>{coreApi.dates.formatDateTime(r.created_at, '')}</td>
+                  <td>{r.actor_label}</td>
+                  <td>{r.text}</td>
                 </tr>
               ))}
             </tbody>

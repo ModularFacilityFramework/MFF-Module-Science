@@ -4,7 +4,7 @@
 // Only the owner, administrators and developers can change anything here; the
 // backend enforces it, the screen is read-only for everyone else.
 import React, { useEffect, useState } from 'react';
-import { ui, ACCESS_COLORS, ACCESS_LABELS, errorText } from '../lib/ui';
+import { chip, ACCESS_COLORS, ACCESS_LABELS, errorText } from '../lib/ui';
 import { projectsChanged } from '../lib/projectsChanged';
 import { SHARE_BOXES, shareChoices } from '../lib/shareBoxes';
 
@@ -84,29 +84,29 @@ function SharingPanel({ coreApi, project, reload }) {
 
   return (
     <div>
-      {error && <div style={ui.error}>{error}</div>}
-      {note && <div style={ui.hint}>{note}</div>}
-      {!project.can_manage && !project.page_read_only && <div style={ui.hint}>Only the owner, administrators and developers can change who this project is shared with.</div>}
-      {project.is_personal && <div style={ui.hint}>This is an ALL place: it is for its owner only and cannot be shared or handed over.</div>}
-      <p style={{ ...ui.mutedText, marginTop: 0 }}>
+      {error && <div className="mff-error">{error}</div>}
+      {note && <div className="mff-hint">{note}</div>}
+      {!project.can_manage && !project.page_read_only && <div className="mff-hint">Only the owner, administrators and developers can change who this project is shared with.</div>}
+      {project.is_personal && <div className="mff-hint">This is an ALL place: it is for its owner only and cannot be shared or handed over.</div>}
+      <p className="mff-muted" style={{ marginTop: 0 }}>
         Owner: <strong>{project.owner.label}</strong>. Administrators and developers can always see and manage every project. Access adds up: if someone is shared directly and through a group, the higher level applies.{project.can_manage && ' Every change here applies at once and is recorded on the History tab.'}
       </p>
 
       {(project.is_template || everyoneRow) && (
-        <div style={{ ...ui.toolbar, marginBottom: '12px' }}>
+        <div className="mff-toolbar" style={{ marginBottom: '12px' }}>
           <strong style={{ fontSize: '13px' }}>{everyoneLabel}</strong>
           {project.can_manage ? (
-            <select style={ui.input} value={everyoneRow ? everyoneRow.access : ''} disabled={busy} onChange={(e) => setEveryone(e.target.value)}>
+            <select className="mff-input" value={everyoneRow ? everyoneRow.access : ''} disabled={busy} onChange={(e) => setEveryone(e.target.value)}>
               <option value="">Not shared</option>
               <option value="read">Read</option>
               <option value="write">Write (can run jobs)</option>
             </select>
-          ) : everyoneRow ? <span style={ui.chip(ACCESS_COLORS[everyoneRow.access])}>{ACCESS_LABELS[everyoneRow.access]}</span> : <span style={ui.meta}>Not shared</span>}
+          ) : everyoneRow ? <span className={chip(ACCESS_COLORS[everyoneRow.access])}>{ACCESS_LABELS[everyoneRow.access]}</span> : <span className="mff-meta">Not shared</span>}
         </div>
       )}
 
       {!project.can_manage && shared.length === 0 ? (
-        <div style={ui.empty}>Not shared with any user or group.</div>
+        <div className="mff-empty">Not shared with any user or group.</div>
       ) : (
         <>
           {project.can_manage && !project.is_personal && (
@@ -126,12 +126,12 @@ function SharingPanel({ coreApi, project, reload }) {
       {project.can_manage && !project.is_personal && (
         <div style={{ marginTop: '16px' }}>
           <strong style={{ fontSize: '13px' }}>Hand the project over</strong> <coreApi.ui.HelpTip module="science" tab="science" tipKey="sharing.hand_over" anchor="sharing" />
-          <div style={{ ...ui.toolbar, marginTop: '8px' }}>
-            <select style={{ ...ui.input, minWidth: '240px' }} value={newOwner} onChange={(e) => setNewOwner(e.target.value)}>
+          <div className="mff-toolbar" style={{ marginTop: '8px' }}>
+            <select className="mff-input" style={{ minWidth: '240px' }} value={newOwner} onChange={(e) => setNewOwner(e.target.value)}>
               <option value="">New owner...</option>
               {targets.users.filter((u) => u.id !== project.owner.id).map((u) => <option key={u.id} value={u.id}>{u.label}</option>)}
             </select>
-            <button style={ui.button('secondary')} disabled={busy || !newOwner} onClick={handOver}>Hand over</button>
+            <button className="mff-btn mff-btn-small" disabled={busy || !newOwner} onClick={handOver}>Hand over</button>
           </div>
         </div>
       )}

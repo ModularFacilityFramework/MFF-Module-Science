@@ -7,7 +7,7 @@ import HistoryPanel from './HistoryPanel';
 import DeletePanel from './DeletePanel';
 import ProjectMaterialsPanel from './ProjectMaterialsPanel';
 import SamplesPanel from './SamplesPanel';
-import { ui, ACCESS_COLORS, ACCESS_LABELS, errorText } from '../lib/ui';
+import { chip, ACCESS_COLORS, ACCESS_LABELS, errorText } from '../lib/ui';
 import { projectsChanged } from '../lib/projectsChanged';
 import { usePageAccess, PAGES } from '../lib/access';
 
@@ -31,17 +31,17 @@ function ItemRow({ coreApi, item }) {
   const access = coreApi.useModuleAccess(item.module_id);
   const blocked = !access.loading && !access.visible;
   return (
-    <tr style={blocked ? ui.greyedRow : undefined} title={blocked ? `No access to ${item.module_id}` : undefined}>
-      <td style={ui.td}>{item.module_id}</td>
-      <td style={ui.td}>{item.item_type}</td>
-      <td style={ui.td}>
+    <tr className={blocked ? 'mff-row-off' : undefined} title={blocked ? `No access to ${item.module_id}` : undefined}>
+      <td>{item.module_id}</td>
+      <td>{item.item_type}</td>
+      <td>
         {/* An in-app path: the router adds the base path of a sub-path install, a plain <a> would not. */}
         {!blocked && item.link ? <Link to={item.link}>{item.title}</Link> : item.title}
-        {blocked && <div style={ui.meta}>No access to {item.module_id}</div>}
+        {blocked && <div className="mff-meta">No access to {item.module_id}</div>}
       </td>
-      <td style={ui.td}>{item.status || ''}</td>
-      <td style={ui.td}>{item.created_by_label}</td>
-      <td style={ui.td}>{coreApi.dates.formatDateTime(item.updated_at, '')}</td>
+      <td>{item.status || ''}</td>
+      <td>{item.created_by_label}</td>
+      <td>{coreApi.dates.formatDateTime(item.updated_at, '')}</td>
     </tr>
   );
 }
@@ -58,17 +58,17 @@ const ITEM_COLUMNS = {
 
 function ItemsPanel({ coreApi, project }) {
   const table = coreApi.useSortedRows(project.items, ITEM_COLUMNS, { rememberAs: 'science.project.items', defaultSort: { column: 'updated_at', direction: 'desc' } });
-  const ownOnly = project.items_own_only && <div style={ui.hint}>In the Project template you see only the items you made.</div>;
+  const ownOnly = project.items_own_only && <div className="mff-hint">In the Project template you see only the items you made.</div>;
   if (!project.items.length) {
-    return <div>{ownOnly}<div style={ui.empty}>Nothing has been run or recorded in this project yet. Other modules add their jobs here.</div></div>;
+    return <div>{ownOnly}<div className="mff-empty">Nothing has been run or recorded in this project yet. Other modules add their jobs here.</div></div>;
   }
   return (
     <div>
       {ownOnly}
-      <div style={ui.wrapper}>
-        <table style={ui.table}>
-          <thead style={ui.thead}><tr>{ITEM_HEADERS.map(([key, label, tipKey]) => (
-                <coreApi.ui.SortHeader key={key} table={table} column={key} label={label} style={ui.th}>
+      <div className="mff-table-wrap">
+        <table className="mff-table">
+          <thead><tr>{ITEM_HEADERS.map(([key, label, tipKey]) => (
+                <coreApi.ui.SortHeader key={key} table={table} column={key} label={label}>
                   {tipKey ? <coreApi.ui.HelpTip module="science" tab="science" tipKey={tipKey}>{label}</coreApi.ui.HelpTip> : label}
                 </coreApi.ui.SortHeader>
               ))}</tr></thead>
@@ -106,35 +106,35 @@ function OverviewPanel({ coreApi, project, reload, onDeleted }) {
 
   return (
     <div>
-      {error && <div style={ui.error}>{error}</div>}
+      {error && <div className="mff-error">{error}</div>}
       {draft === null ? (
         <div>
-          <div style={{ ...ui.title, margin: '0 0 6px' }}>{project.title}</div>
-          <div style={{ ...ui.text, whiteSpace: 'pre-wrap', marginBottom: '10px' }}>{project.description || <span style={{ ...ui.mutedText, fontStyle: 'italic' }}>No description.</span>}</div>
-          {project.can_manage && <button style={ui.button()} onClick={() => setDraft({ title: project.title, description: project.description || '' })}>Edit</button>}
+          <div className="mff-box-title" style={{ margin: '0 0 6px' }}>{project.title}</div>
+          <div style={{ whiteSpace: 'pre-wrap', marginBottom: '10px' }}>{project.description || <span className="mff-muted" style={{ fontStyle: 'italic' }}>No description.</span>}</div>
+          {project.can_manage && <button className="mff-btn mff-btn-primary mff-btn-small" onClick={() => setDraft({ title: project.title, description: project.description || '' })}>Edit</button>}
           {project.can_manage && !project.is_personal && (
-            <button style={{ ...ui.button('secondary'), marginLeft: '6px' }} disabled={saving} onClick={() => save({ archived: !project.archived })}>
+            <button className="mff-btn mff-btn-small" style={{ marginLeft: '6px' }} disabled={saving} onClick={() => save({ archived: !project.archived })}>
               {project.archived ? 'Restore from archive' : 'Archive'}
             </button>
           )}
           {project.can_mark_personal && (
-            <button style={{ ...ui.button('secondary'), marginLeft: '6px' }} disabled={saving} onClick={markAll}>Make this my ALL place</button>
+            <button className="mff-btn mff-btn-small" style={{ marginLeft: '6px' }} disabled={saving} onClick={markAll}>Make this my ALL place</button>
           )}
-          {project.is_personal && <div style={{ ...ui.hint, display: 'block', marginTop: '10px' }}>This is an ALL place: it is for its owner only, and cannot be shared, handed over, archived or deleted.</div>}
+          {project.is_personal && <div className="mff-hint" style={{ display: 'block', marginTop: '10px' }}>This is an ALL place: it is for its owner only, and cannot be shared, handed over, archived or deleted.</div>}
         </div>
       ) : (
         <div>
-          <label style={ui.label}>Title</label>
-          <input style={{ ...ui.input, width: '100%', boxSizing: 'border-box' }} maxLength={255} value={draft.title} onChange={(e) => setDraft({ ...draft, title: e.target.value })} />
-          <label style={ui.label}>Description</label>
-          <textarea style={ui.textarea} rows={5} value={draft.description} onChange={(e) => setDraft({ ...draft, description: e.target.value })} />
+          <label className="mff-label">Title</label>
+          <input className="mff-input mff-input-block" maxLength={255} value={draft.title} onChange={(e) => setDraft({ ...draft, title: e.target.value })} />
+          <label className="mff-label">Description</label>
+          <textarea className="mff-input" rows={5} value={draft.description} onChange={(e) => setDraft({ ...draft, description: e.target.value })} />
           <div style={{ marginTop: '10px' }}>
-            <button style={ui.button()} disabled={saving || !draft.title.trim()} onClick={() => save({ title: draft.title, description: draft.description }, resetDraft)}>{saving ? 'Saving...' : 'Save'}</button>
-            <button style={{ ...ui.button('secondary'), marginLeft: '6px' }} onClick={resetDraft}>Cancel</button>
+            <button className="mff-btn mff-btn-primary mff-btn-small" disabled={saving || !draft.title.trim()} onClick={() => save({ title: draft.title, description: draft.description }, resetDraft)}>{saving ? 'Saving...' : 'Save'}</button>
+            <button className="mff-btn mff-btn-small" style={{ marginLeft: '6px' }} onClick={resetDraft}>Cancel</button>
           </div>
         </div>
       )}
-      <table style={{ ...ui.table, marginTop: '12px', maxWidth: '640px' }}>
+      <table className="mff-table" style={{ marginTop: '12px', maxWidth: '640px' }}>
         <tbody>
           {[
             ...(project.is_personal ? [] : [['Number', project.number]]),
@@ -142,7 +142,7 @@ function OverviewPanel({ coreApi, project, reload, onDeleted }) {
             ['Folder', project.folder_path || 'Not set (the administrator has not configured a data folder)'],
             ['Created', coreApi.dates.formatDateTime(project.created_at, '')]
           ].map(([k, v]) => (
-            <tr key={k}><td style={{ ...ui.td, color: 'var(--ink-muted)', width: '120px' }}>{k === 'Folder' ? <coreApi.ui.HelpTip module="science" tab="science" tipKey="project.folder">{k}</coreApi.ui.HelpTip> : k === 'Number' ? <coreApi.ui.HelpTip module="science" tab="science" tipKey="project_number">{k}</coreApi.ui.HelpTip> : k}</td><td style={ui.td}>{v}</td></tr>
+            <tr key={k}><td style={{ color: 'var(--ink-muted)', width: '120px' }}>{k === 'Folder' ? <coreApi.ui.HelpTip module="science" tab="science" tipKey="project.folder">{k}</coreApi.ui.HelpTip> : k === 'Number' ? <coreApi.ui.HelpTip module="science" tab="science" tipKey="project_number">{k}</coreApi.ui.HelpTip> : k}</td><td>{v}</td></tr>
           ))}
         </tbody>
       </table>
@@ -178,24 +178,25 @@ function ProjectPage({ coreApi, projectId, onBack }) {
   const shown = tabs.some(([key]) => key === tab) ? tab : 'overview';
   const deleted = () => { projectsChanged(coreApi); onBackRef.current(); };
 
-  if (error) return <div><button style={ui.linkButton} onClick={onBack}>&larr; Projects</button><div style={ui.error}>{error}</div></div>;
-  if (!project) return <div style={ui.loading}>Loading...</div>;
+  if (error) return <div><button className="mff-btn mff-btn-link" onClick={onBack}>&larr; Projects</button><div className="mff-error">{error}</div></div>;
+  if (!project) return <div className="mff-loading">Loading...</div>;
   const shownProject = pageWrite ? project : readOnly(project);
 
   return (
     <div>
       <div style={{ marginBottom: '8px' }}>
-        <button style={ui.linkButton} onClick={onBack}>&larr; Projects</button>
-        <div style={ui.title}>
+        <button className="mff-btn mff-btn-link" onClick={onBack}>&larr; Projects</button>
+        <div className="mff-box-title">
           {project.is_personal ? project.title : <>{project.number} &middot; {project.title}</>}
-          <span style={{ ...ui.chip(ACCESS_COLORS[project.access]), marginLeft: '10px' }}>{ACCESS_LABELS[project.access]}</span>
-          {project.archived && <span style={ui.chip('muted')}>archived</span>}
+          <span className={chip(ACCESS_COLORS[project.access])} style={{ marginLeft: '10px' }}>{ACCESS_LABELS[project.access]}</span>
+          {project.archived && <span className={chip('muted')}>archived</span>}
         </div>
-        {!shownProject.can_write && <div style={ui.hint}>{shownProject.page_read_only ? 'You have read-only access to Projects.' : 'You can view this project but not add to it.'}</div>}
+        {!shownProject.can_write && <div className="mff-hint">{shownProject.page_read_only ? 'You have read-only access to Projects.' : 'You can view this project but not add to it.'}</div>}
       </div>
-      <div style={{ ...ui.tabBar, marginBottom: '10px' }}>
-        {tabs.map(([key, label]) => <div key={key} style={ui.tab(shown === key)} onClick={() => setTab(key)}>{label}</div>)}
-        <div style={{ marginLeft: 'auto', alignSelf: 'center', padding: '0 8px' }}><coreApi.ui.HelpIcon module="science" page="science" anchor={HELP_ANCHOR[shown]} label={(tabs.find(([key]) => key === shown) || [])[1]} /></div>
+      <div className="mff-tabs mff-subtabs" role="tablist" style={{ marginBottom: '10px' }}>
+        {tabs.map(([key, label]) => <button key={key} type="button" className="mff-tab" role="tab" aria-selected={shown === key} onClick={() => setTab(key)}>{label}</button>)}
+        <span className="mff-spacer" />
+        <div style={{ alignSelf: 'center', padding: '0 8px' }}><coreApi.ui.HelpIcon module="science" page="science" anchor={HELP_ANCHOR[shown]} label={(tabs.find(([key]) => key === shown) || [])[1]} /></div>
       </div>
       {shown === 'overview' && <OverviewPanel coreApi={coreApi} project={shownProject} reload={load} onDeleted={deleted} />}
       {shown === 'items' && <ItemsPanel coreApi={coreApi} project={shownProject} />}

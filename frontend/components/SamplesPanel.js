@@ -5,7 +5,7 @@
 // Rules are the server's (backend/services/samples.js); can_change comes from it.
 // Search, project filter, sort and an unsaved form are kept per user.
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { ui, errorText } from '../lib/ui';
+import { errorText } from '../lib/ui';
 import { usePageAccess, PAGES } from '../lib/access';
 
 const names = (list) => list.map((p) => p.label).join(', ');
@@ -41,7 +41,7 @@ function PeopleChoice({ coreApi, label, boxTitle, tipKey, options, chosen, onCha
   const byId = new Map(options.map((o) => [o.id, o.label]));
   return (
     <div>
-      <label style={ui.label}>{label} <coreApi.ui.HelpTip module="science" tab="science" tipKey={tipKey} /></label>
+      <label className="mff-label">{label} <coreApi.ui.HelpTip module="science" tab="science" tipKey={tipKey} /></label>
       <coreApi.ui.PeopleBoxes
         boxes={[{ key: 'chosen', title: boxTitle, main: true, empty: 'Nobody chosen.' }]}
         value={{ chosen: chosen.map((id) => ({ type: 'user', id, label: byId.get(id) || `User #${id}` })) }}
@@ -57,8 +57,8 @@ function SampleForm({ coreApi, draft, setDraft, choices, fixedProject, onSave, o
   const set = (key, value) => setDraft({ ...draft, [key]: value });
   const text = (key, label, tipKey, max, required = false) => (
     <>
-      <label style={ui.label}>{label}{required ? ' *' : ''} <coreApi.ui.HelpTip module="science" tab="science" tipKey={tipKey} /></label>
-      <input style={{ ...ui.input, width: '100%', boxSizing: 'border-box' }} maxLength={max} value={draft[key]} onChange={(e) => set(key, e.target.value)} />
+      <label className="mff-label">{label}{required ? ' *' : ''} <coreApi.ui.HelpTip module="science" tab="science" tipKey={tipKey} /></label>
+      <input className="mff-input mff-input-block" maxLength={max} value={draft[key]} onChange={(e) => set(key, e.target.value)} />
     </>
   );
   // An existing declaration may sit in a project the user can no longer choose: keep it on offer.
@@ -66,12 +66,12 @@ function SampleForm({ coreApi, draft, setDraft, choices, fixedProject, onSave, o
     ? choices.projects
     : [{ id: Number(draft.project_id), label: draft.project_label }, ...choices.projects];
   return (
-    <div style={{ ...ui.wrapper, padding: '12px', marginBottom: '12px', overflow: 'visible', maxWidth: '720px' }}>
-      <strong style={ui.text}>{draft.id ? 'Edit sample declaration' : 'New sample declaration'}</strong>
+    <div className="mff-box" style={{ marginBottom: '12px', maxWidth: '720px' }}>
+      <strong >{draft.id ? 'Edit sample declaration' : 'New sample declaration'}</strong>
       {!fixedProject && (
         <>
-          <label style={ui.label}>Project * <coreApi.ui.HelpTip module="science" tab="science" tipKey="samples.project" /></label>
-          <select style={{ ...ui.input, minWidth: '300px' }} value={draft.project_id} onChange={(e) => set('project_id', e.target.value)}>
+          <label className="mff-label">Project * <coreApi.ui.HelpTip module="science" tab="science" tipKey="samples.project" /></label>
+          <select className="mff-input" style={{ minWidth: '300px' }} value={draft.project_id} onChange={(e) => set('project_id', e.target.value)}>
             <option value="">Choose...</option>
             {projects.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
           </select>
@@ -86,8 +86,8 @@ function SampleForm({ coreApi, draft, setDraft, choices, fixedProject, onSave, o
       <PeopleChoice coreApi={coreApi} label="Users" boxTitle="Users" tipKey="samples.users" options={withKept(choices.users, draft.kept_users)}
         chosen={draft.user_ids} onChange={(v) => set('user_ids', v)} />
       <div style={{ marginTop: '12px' }}>
-        <button style={ui.button()} disabled={saving || !draft.sample_name.trim() || !draft.project_id} onClick={onSave}>{saving ? 'Saving...' : draft.id ? 'Save' : 'Create'}</button>
-        <button style={{ ...ui.button('secondary'), marginLeft: '6px' }} onClick={onCancel}>Cancel</button>
+        <button className="mff-btn mff-btn-primary mff-btn-small" disabled={saving || !draft.sample_name.trim() || !draft.project_id} onClick={onSave}>{saving ? 'Saving...' : draft.id ? 'Save' : 'Create'}</button>
+        <button className="mff-btn mff-btn-small" style={{ marginLeft: '6px' }} onClick={onCancel}>Cancel</button>
       </div>
     </div>
   );
@@ -189,47 +189,47 @@ function SamplesPanel({ coreApi, projectId = null, canWrite = true }) {
 
   return (
     <div>
-      {error && <div style={ui.error}>{error}</div>}
+      {error && <div className="mff-error">{error}</div>}
       {draft !== null && choices && (
         <SampleForm coreApi={coreApi} draft={draft} setDraft={setDraft} choices={choices} fixedProject={!!projectId} onSave={save} onCancel={resetDraft} saving={saving} />
       )}
-      <div style={ui.toolbar}>
-        {draft === null && canAdd && <button style={ui.button()} onClick={startNew}>+ New sample declaration</button>}
-        <input style={{ ...ui.input, minWidth: '240px' }} placeholder="Search sample, organism, PI, user" value={search} onChange={(e) => setSearch(e.target.value)} />
+      <div className="mff-toolbar">
+        {draft === null && canAdd && <button className="mff-btn mff-btn-primary mff-btn-small" onClick={startNew}>+ New sample declaration</button>}
+        <input className="mff-input" style={{ minWidth: '240px' }} placeholder="Search sample, organism, PI, user" value={search} onChange={(e) => setSearch(e.target.value)} />
         {!projectId && (
-          <select style={ui.input} value={activeFilter} onChange={(e) => setProjectFilter(e.target.value)}>
+          <select className="mff-input" value={activeFilter} onChange={(e) => setProjectFilter(e.target.value)}>
             <option value="">All projects</option>
             {projectOptions.map(([k, label]) => <option key={k} value={k}>{label}</option>)}
           </select>
         )}
       </div>
-      {!projectId && choices && writable.length === 0 && <div style={ui.hint}>You need Write access to a project to declare a sample.</div>}
+      {!projectId && choices && writable.length === 0 && <div className="mff-hint">You need Write access to a project to declare a sample.</div>}
       {rows === null ? (
-        <div style={ui.loading}>Loading...</div>
+        <div className="mff-loading">Loading...</div>
       ) : table.rows.length === 0 ? (
-        <div style={ui.empty}>{rows.length ? 'No sample declaration matches.' : 'No sample declarations yet.'}</div>
+        <div className="mff-empty">{rows.length ? 'No sample declaration matches.' : 'No sample declarations yet.'}</div>
       ) : (
-        <div style={ui.wrapper}>
-          <table style={ui.table}>
-            <thead style={ui.thead}><tr>{headersFor(!projectId).map(([key, label, tipKey]) => (
-                <coreApi.ui.SortHeader key={key} table={table} column={key} label={label} style={ui.th}>
+        <div className="mff-table-wrap">
+          <table className="mff-table">
+            <thead><tr>{headersFor(!projectId).map(([key, label, tipKey]) => (
+                <coreApi.ui.SortHeader key={key} table={table} column={key} label={label}>
                   {tipKey ? <coreApi.ui.HelpTip module="science" tab="science" tipKey={tipKey}>{label}</coreApi.ui.HelpTip> : label}
                 </coreApi.ui.SortHeader>
-              ))}<th style={ui.th} /></tr></thead>
+              ))}<th /></tr></thead>
             <tbody>
               {table.rows.map((s) => (
                 <tr key={s.id}>
-                  <td style={ui.td}><strong>{s.sample_name}</strong></td>
-                  <td style={ui.td}>{s.function}</td>
-                  <td style={ui.td}>{s.source_organism}</td>
-                  <td style={ui.td}>{s.expression_organism}</td>
-                  <td style={ui.td}>{names(s.pis)}</td>
-                  <td style={ui.td}>{names(s.users)}</td>
-                  {!projectId && <td style={ui.td}>{projectText(s.project)}</td>}
-                  <td style={{ ...ui.td, whiteSpace: 'nowrap' }}>{coreApi.dates.formatDateTime(s.updated_at, '')}</td>
-                  <td style={{ ...ui.td, whiteSpace: 'nowrap' }}>
-                    {canWritePage && s.can_change && draft === null && <button style={ui.button('secondary')} onClick={() => edit(s)}>Edit</button>}
-                    {canWritePage && s.can_change && <button style={{ ...ui.button('danger'), marginLeft: '6px' }} onClick={() => remove(s)}>Delete</button>}
+                  <td><strong>{s.sample_name}</strong></td>
+                  <td>{s.function}</td>
+                  <td>{s.source_organism}</td>
+                  <td>{s.expression_organism}</td>
+                  <td>{names(s.pis)}</td>
+                  <td>{names(s.users)}</td>
+                  {!projectId && <td>{projectText(s.project)}</td>}
+                  <td style={{ whiteSpace: 'nowrap' }}>{coreApi.dates.formatDateTime(s.updated_at, '')}</td>
+                  <td style={{ whiteSpace: 'nowrap' }}>
+                    {canWritePage && s.can_change && draft === null && <button className="mff-btn mff-btn-small" onClick={() => edit(s)}>Edit</button>}
+                    {canWritePage && s.can_change && <button className="mff-btn mff-btn-danger mff-btn-small" style={{ marginLeft: '6px' }} onClick={() => remove(s)}>Delete</button>}
                   </td>
                 </tr>
               ))}

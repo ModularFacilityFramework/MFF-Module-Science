@@ -2,7 +2,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import ProjectPage from './ProjectPage';
 import ShareChooser, { validShares } from './ShareChooser';
-import { ui, ACCESS_COLORS, ACCESS_LABELS, errorText } from '../lib/ui';
+import { chip, ACCESS_COLORS, ACCESS_LABELS, errorText } from '../lib/ui';
 import { projectsChanged } from '../lib/projectsChanged';
 import { usePageAccess, PAGES } from '../lib/access';
 
@@ -62,55 +62,55 @@ function ProjectList({ coreApi, onOpen, canCreate, refresh }) {
 
   return (
     <div>
-      <div style={ui.toolbar}>
-        <select style={ui.input} value={scope} onChange={(e) => setScope(e.target.value)}>
+      <div className="mff-toolbar">
+        <select className="mff-input" value={scope} onChange={(e) => setScope(e.target.value)}>
           {SCOPES.map(([k, label]) => <option key={k} value={k}>{label}</option>)}
         </select>
-        <input style={{ ...ui.input, minWidth: '220px' }} placeholder="Search number, title or owner" value={search} onChange={(e) => setSearch(e.target.value)} />
-        <label style={ui.meta}><input type="checkbox" checked={archived} onChange={(e) => setArchived(e.target.checked)} /> Show archived <coreApi.ui.HelpTip module="science" tab="science" tipKey="projects.show_archived" /></label>
+        <input className="mff-input" style={{ minWidth: '220px' }} placeholder="Search number, title or owner" value={search} onChange={(e) => setSearch(e.target.value)} />
+        <label className="mff-meta"><input type="checkbox" checked={archived} onChange={(e) => setArchived(e.target.checked)} /> Show archived <coreApi.ui.HelpTip module="science" tab="science" tipKey="projects.show_archived" /></label>
         <span style={{ flex: 1 }} />
-        {canCreate && draft === null && <button style={ui.button()} onClick={() => setDraft({ title: '', description: '', shares: [] })}>+ New project</button>}
+        {canCreate && draft === null && <button className="mff-btn mff-btn-primary mff-btn-small" onClick={() => setDraft({ title: '', description: '', shares: [] })}>+ New project</button>}
       </div>
 
       {canCreate && draft !== null && (
-        <div style={{ ...ui.wrapper, padding: '12px', marginBottom: '16px', overflow: 'visible' }}>
+        <div className="mff-box" style={{ marginBottom: '16px' }}>
           <strong style={{ fontSize: '13px' }}>New project</strong>
-          <label style={ui.label}>Title <coreApi.ui.HelpTip module="science" tab="science" tipKey="projects.title" /></label>
-          <input style={{ ...ui.input, width: '100%', boxSizing: 'border-box' }} value={draft.title} maxLength={255} onChange={(e) => setDraft({ ...draft, title: e.target.value })} />
-          <label style={ui.label}>Description (optional) <coreApi.ui.HelpTip module="science" tab="science" tipKey="projects.description" /></label>
-          <textarea style={ui.textarea} rows={3} value={draft.description} onChange={(e) => setDraft({ ...draft, description: e.target.value })} />
+          <label className="mff-label">Title <coreApi.ui.HelpTip module="science" tab="science" tipKey="projects.title" /></label>
+          <input className="mff-input mff-input-block" value={draft.title} maxLength={255} onChange={(e) => setDraft({ ...draft, title: e.target.value })} />
+          <label className="mff-label">Description (optional) <coreApi.ui.HelpTip module="science" tab="science" tipKey="projects.description" /></label>
+          <textarea className="mff-input" rows={3} value={draft.description} onChange={(e) => setDraft({ ...draft, description: e.target.value })} />
           <ShareChooser coreApi={coreApi} ownerId={myId} shares={draft.shares || []} onChange={(shares) => setDraft({ ...draft, shares })} />
           <div style={{ marginTop: '10px' }}>
-            <button style={ui.button()} disabled={saving || !draft.title.trim()} onClick={create}>{saving ? 'Creating...' : 'Create'}</button>
-            <button style={{ ...ui.button('secondary'), marginLeft: '6px' }} onClick={resetDraft}>Cancel</button>
+            <button className="mff-btn mff-btn-primary mff-btn-small" disabled={saving || !draft.title.trim()} onClick={create}>{saving ? 'Creating...' : 'Create'}</button>
+            <button className="mff-btn mff-btn-small" style={{ marginLeft: '6px' }} onClick={resetDraft}>Cancel</button>
           </div>
         </div>
       )}
 
-      {error && <div style={ui.error}>{error}</div>}
+      {error && <div className="mff-error">{error}</div>}
       {projects === null ? (
-        <div style={ui.loading}>Loading...</div>
+        <div className="mff-loading">Loading...</div>
       ) : filtered.length === 0 ? (
-        <div style={ui.empty}>No projects to show.</div>
+        <div className="mff-empty">No projects to show.</div>
       ) : (
-        <div style={ui.wrapper}>
-          <table style={ui.table}>
-            <thead style={ui.thead}>
+        <div className="mff-table-wrap">
+          <table className="mff-table">
+            <thead>
               <tr>{HEADERS.map(([key, label, tipKey]) => (
-                <coreApi.ui.SortHeader key={key} table={table} column={key} label={label} style={ui.th}>
+                <coreApi.ui.SortHeader key={key} table={table} column={key} label={label}>
                   {tipKey ? <coreApi.ui.HelpTip module="science" tab="science" tipKey={tipKey}>{label}</coreApi.ui.HelpTip> : label}
                 </coreApi.ui.SortHeader>
               ))}</tr>
             </thead>
             <tbody>
               {table.rows.map((p) => (
-                <tr key={p.id} style={p.archived ? ui.greyedRow : undefined}>
-                  <td style={ui.td}>{p.is_personal ? '' : p.number}</td>
-                  <td style={ui.td}><button style={ui.linkButton} onClick={() => onOpen(p.id)}>{p.title}</button>{p.archived && <span style={ui.chip('muted')}>archived</span>}</td>
-                  <td style={ui.td}>{p.owner_label}</td>
-                  <td style={ui.td}>{p.item_count}</td>
-                  <td style={ui.td}>{coreApi.dates.formatDateTime(p.updated_at, '')}</td>
-                  <td style={ui.td}><span style={ui.chip(ACCESS_COLORS[p.access])}>{ACCESS_LABELS[p.access]}</span></td>
+                <tr key={p.id} className={p.archived ? 'mff-row-off' : undefined}>
+                  <td>{p.is_personal ? '' : p.number}</td>
+                  <td><button className="mff-btn mff-btn-link" onClick={() => onOpen(p.id)}>{p.title}</button>{p.archived && <span className={chip('muted')}>archived</span>}</td>
+                  <td>{p.owner_label}</td>
+                  <td>{p.item_count}</td>
+                  <td>{coreApi.dates.formatDateTime(p.updated_at, '')}</td>
+                  <td><span className={chip(ACCESS_COLORS[p.access])}>{ACCESS_LABELS[p.access]}</span></td>
                 </tr>
               ))}
             </tbody>

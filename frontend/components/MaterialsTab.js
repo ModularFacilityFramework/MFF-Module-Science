@@ -3,7 +3,7 @@
 // and link it into their own projects. Private: only usable in its owner's
 // projects, so others create their own record.
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { ui, errorText } from '../lib/ui';
+import { chip, errorText } from '../lib/ui';
 import { usePageAccess, PAGES } from '../lib/access';
 import { KIND_LABELS } from './ProjectMaterialsPanel';
 
@@ -24,44 +24,44 @@ const validForm = (f) => f === null || (f && typeof f === 'object' && KINDS.incl
 function MaterialForm({ coreApi, form, setForm, onSave, onCancel, saving }) {
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
   return (
-    <div style={{ ...ui.wrapper, padding: '12px', marginBottom: '16px', overflow: 'visible' }}>
+    <div className="mff-box" style={{ marginBottom: '16px' }}>
       <strong style={{ fontSize: '13px' }}>{form.id ? 'Edit' : 'New'} {KIND_LABELS[form.kind].toLowerCase()}</strong>
       {!form.id && (
         <div>
-          <label style={ui.label}>Kind <coreApi.ui.HelpTip module="science" tab="science" tipKey="materials.kind" /></label>
-          <select style={ui.input} value={form.kind} onChange={set('kind')}>{KINDS.map((k) => <option key={k} value={k}>{KIND_LABELS[k]}</option>)}</select>
+          <label className="mff-label">Kind <coreApi.ui.HelpTip module="science" tab="science" tipKey="materials.kind" /></label>
+          <select className="mff-input" value={form.kind} onChange={set('kind')}>{KINDS.map((k) => <option key={k} value={k}>{KIND_LABELS[k]}</option>)}</select>
         </div>
       )}
-      <label style={ui.label}>Name</label>
-      <input style={{ ...ui.input, width: '100%', boxSizing: 'border-box' }} maxLength={255} value={form.name} onChange={set('name')} />
+      <label className="mff-label">Name</label>
+      <input className="mff-input mff-input-block" maxLength={255} value={form.name} onChange={set('name')} />
       {form.kind === 'protein' && (
         <div>
-          <label style={ui.label}>UniProt ID (optional) <coreApi.ui.HelpTip module="science" tab="science" tipKey="materials.uniprot_id" /></label>
-          <input style={ui.input} maxLength={40} value={form.uniprot_id} onChange={set('uniprot_id')} />
+          <label className="mff-label">UniProt ID (optional) <coreApi.ui.HelpTip module="science" tab="science" tipKey="materials.uniprot_id" /></label>
+          <input className="mff-input" maxLength={40} value={form.uniprot_id} onChange={set('uniprot_id')} />
         </div>
       )}
       {form.kind !== 'ligand' && (
         <div>
-          <label style={ui.label}>Sequence (optional) <coreApi.ui.HelpTip module="science" tab="science" tipKey="materials.sequence" /></label>
-          <textarea style={{ ...ui.textarea, fontFamily: 'monospace' }} rows={4} value={form.sequence} onChange={set('sequence')} />
+          <label className="mff-label">Sequence (optional) <coreApi.ui.HelpTip module="science" tab="science" tipKey="materials.sequence" /></label>
+          <textarea className="mff-input" style={{ fontFamily: 'monospace' }} rows={4} value={form.sequence} onChange={set('sequence')} />
         </div>
       )}
       {form.kind === 'ligand' && (
         <div>
-          <label style={ui.label}>SMILES (optional) <coreApi.ui.HelpTip module="science" tab="science" tipKey="materials.smiles" /></label>
-          <input style={{ ...ui.input, width: '100%', boxSizing: 'border-box', fontFamily: 'monospace' }} value={form.smiles} onChange={set('smiles')} />
+          <label className="mff-label">SMILES (optional) <coreApi.ui.HelpTip module="science" tab="science" tipKey="materials.smiles" /></label>
+          <input className="mff-input mff-input-block" style={{ fontFamily: 'monospace' }} value={form.smiles} onChange={set('smiles')} />
         </div>
       )}
-      <label style={ui.label}>Description (optional){form.kind === 'complex' ? ' - e.g. which components it is made of' : ''}</label>
-      <textarea style={ui.textarea} rows={3} value={form.description} onChange={set('description')} />
-      <label style={ui.label}>Visibility <coreApi.ui.HelpTip module="science" tab="science" tipKey="materials.visibility" /></label>
-      <select style={ui.input} value={form.visibility} onChange={set('visibility')}>
+      <label className="mff-label">Description (optional){form.kind === 'complex' ? ' - e.g. which components it is made of' : ''}</label>
+      <textarea className="mff-input" rows={3} value={form.description} onChange={set('description')} />
+      <label className="mff-label">Visibility <coreApi.ui.HelpTip module="science" tab="science" tipKey="materials.visibility" /></label>
+      <select className="mff-input" value={form.visibility} onChange={set('visibility')}>
         <option value="private">Private - only usable in my own projects</option>
         <option value="public">Public - others can find it and use it in their projects</option>
       </select>
       <div style={{ marginTop: '10px' }}>
-        <button style={ui.button()} disabled={saving || !form.name.trim()} onClick={onSave}>{saving ? 'Saving...' : 'Save'}</button>
-        <button style={{ ...ui.button('secondary'), marginLeft: '6px' }} onClick={onCancel}>Cancel</button>
+        <button className="mff-btn mff-btn-primary mff-btn-small" disabled={saving || !form.name.trim()} onClick={onSave}>{saving ? 'Saving...' : 'Save'}</button>
+        <button className="mff-btn mff-btn-small" style={{ marginLeft: '6px' }} onClick={onCancel}>Cancel</button>
       </div>
     </div>
   );
@@ -123,46 +123,46 @@ function MaterialsTab({ coreApi }) {
 
   return (
     <div>
-      <div style={ui.toolbar}>
-        <select style={ui.input} value={kind} onChange={(e) => setKind(e.target.value)}>
+      <div className="mff-toolbar">
+        <select className="mff-input" value={kind} onChange={(e) => setKind(e.target.value)}>
           <option value="all">All kinds</option>
           {KINDS.map((k) => <option key={k} value={k}>{KIND_LABELS[k]}s</option>)}
         </select>
-        <select style={ui.input} value={scope} onChange={(e) => setScope(e.target.value)}>
+        <select className="mff-input" value={scope} onChange={(e) => setScope(e.target.value)}>
           {SCOPES.map(([k, label]) => <option key={k} value={k}>{label}</option>)}
         </select>
-        <input style={{ ...ui.input, minWidth: '220px' }} placeholder="Search name, UniProt or owner" value={search} onChange={(e) => setSearch(e.target.value)} />
+        <input className="mff-input" style={{ minWidth: '220px' }} placeholder="Search name, UniProt or owner" value={search} onChange={(e) => setSearch(e.target.value)} />
         <span style={{ flex: 1 }} />
-        {canWritePage && form === null && <button style={ui.button()} onClick={() => setForm({ ...EMPTY, kind: kind === 'all' ? 'protein' : kind })}>+ New record</button>}
+        {canWritePage && form === null && <button className="mff-btn mff-btn-primary mff-btn-small" onClick={() => setForm({ ...EMPTY, kind: kind === 'all' ? 'protein' : kind })}>+ New record</button>}
       </div>
 
       {form !== null && <MaterialForm coreApi={coreApi} form={form} setForm={setForm} onSave={save} onCancel={resetForm} saving={saving} />}
-      {error && <div style={ui.error}>{error}</div>}
+      {error && <div className="mff-error">{error}</div>}
 
       {rows === null ? (
-        <div style={ui.loading}>Loading...</div>
+        <div className="mff-loading">Loading...</div>
       ) : shown.length === 0 ? (
-        <div style={ui.empty}>No records to show.</div>
+        <div className="mff-empty">No records to show.</div>
       ) : (
-        <div style={ui.wrapper}>
-          <table style={ui.table}>
-            <thead style={ui.thead}><tr>{HEADERS.map(([key, label, tipKey]) => (
-                <coreApi.ui.SortHeader key={key} table={table} column={key} label={label} style={ui.th}>
+        <div className="mff-table-wrap">
+          <table className="mff-table">
+            <thead><tr>{HEADERS.map(([key, label, tipKey]) => (
+                <coreApi.ui.SortHeader key={key} table={table} column={key} label={label}>
                   {tipKey ? <coreApi.ui.HelpTip module="science" tab="science" tipKey={tipKey}>{label}</coreApi.ui.HelpTip> : label}
                 </coreApi.ui.SortHeader>
-              ))}<th style={ui.th} /></tr></thead>
+              ))}<th /></tr></thead>
             <tbody>
               {table.rows.map((m) => (
                 <tr key={m.id}>
-                  <td style={ui.td}>{KIND_LABELS[m.kind]}</td>
-                  <td style={ui.td}>{m.name}</td>
-                  <td style={ui.td}>{m.uniprot_id || ''}</td>
-                  <td style={ui.td}>{m.owner_label}</td>
-                  <td style={ui.td}><span style={ui.chip(m.visibility === 'public' ? 'info' : 'muted')}>{m.visibility}</span></td>
-                  <td style={ui.td}>{m.project_count}</td>
-                  <td style={ui.td}>
-                    {canChange(m) && <button style={ui.button()} onClick={() => edit(m)}>Edit</button>}
-                    {canChange(m) && <button style={{ ...ui.button('danger'), marginLeft: '6px' }} onClick={() => remove(m)}>Delete</button>}
+                  <td>{KIND_LABELS[m.kind]}</td>
+                  <td>{m.name}</td>
+                  <td>{m.uniprot_id || ''}</td>
+                  <td>{m.owner_label}</td>
+                  <td><span className={chip(m.visibility === 'public' ? 'info' : 'muted')}>{m.visibility}</span></td>
+                  <td>{m.project_count}</td>
+                  <td>
+                    {canChange(m) && <button className="mff-btn mff-btn-primary mff-btn-small" onClick={() => edit(m)}>Edit</button>}
+                    {canChange(m) && <button className="mff-btn mff-btn-danger mff-btn-small" style={{ marginLeft: '6px' }} onClick={() => remove(m)}>Delete</button>}
                   </td>
                 </tr>
               ))}

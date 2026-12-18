@@ -1,7 +1,7 @@
 // Deleting a project for good: owner, administrators and developers. Says first
 // what goes and what stays, and asks for the project number to be typed.
 import React, { useState } from 'react';
-import { ui, errorText } from '../lib/ui';
+import { errorText } from '../lib/ui';
 
 function DeletePanel({ coreApi, project, onDeleted }) {
   const { api } = coreApi;
@@ -29,13 +29,13 @@ function DeletePanel({ coreApi, project, onDeleted }) {
 
   const matches = typed.trim().toUpperCase() === String(project.number || '').toUpperCase();
   return (
-    <div style={{ ...ui.separator, marginTop: '16px', paddingTop: '10px' }}>
-      {error && <div style={ui.error}>{error}</div>}
+    <div style={{ borderTop: '1px solid var(--line)', marginTop: '16px', paddingTop: '10px' }}>
+      {error && <div className="mff-error">{error}</div>}
       {preview === null ? (
-        <button style={ui.button('danger')} disabled={busy} onClick={open}>Delete project...</button>
+        <button className="mff-btn mff-btn-danger mff-btn-small" disabled={busy} onClick={open}>Delete project...</button>
       ) : (
-        <div style={ui.dangerBox}>
-          <strong style={ui.dangerText}>Delete {preview.number} &middot; {preview.title} for good</strong>
+        <div className="mff-box mff-box-danger">
+          <strong className="mff-danger-text">Delete {preview.number} &middot; {preview.title} for good</strong>
           <p style={{ fontSize: '13px', margin: '8px 0 4px' }}>This removes, and cannot be undone:</p>
           <ul style={{ fontSize: '13px', margin: '0 0 8px 18px', padding: 0 }}>
             <li>the project itself, so nobody can open or choose it any more, in Science or any other module;</li>
@@ -50,13 +50,13 @@ function DeletePanel({ coreApi, project, onDeleted }) {
           </p>
           {/* HelpIcon is a button: kept outside the label (core's rule); HelpTip may sit inside. */}
           <div style={{ display: 'flex', alignItems: 'baseline', gap: '6px' }}>
-            <label style={ui.label}>Type the project number ({preview.number}) to confirm <coreApi.ui.HelpTip module="science" tab="science" tipKey="delete.confirm_number" anchor="delete" /></label>
+            <label className="mff-label">Type the project number ({preview.number}) to confirm <coreApi.ui.HelpTip module="science" tab="science" tipKey="delete.confirm_number" anchor="delete" /></label>
             <coreApi.ui.HelpIcon module="science" page="science" anchor="delete" label="Deleting a project" />
           </div>
-          <input style={ui.input} value={typed} onChange={(e) => setTyped(e.target.value)} placeholder={preview.number} />
+          <input className="mff-input" value={typed} onChange={(e) => setTyped(e.target.value)} placeholder={preview.number} />
           <div style={{ marginTop: '10px' }}>
-            <button style={ui.button('danger')} disabled={busy || !matches} onClick={remove}>{busy ? 'Deleting...' : 'Delete for good'}</button>
-            <button style={{ ...ui.button('secondary'), marginLeft: '6px' }} disabled={busy} onClick={() => setPreview(null)}>Cancel</button>
+            <button className="mff-btn mff-btn-danger mff-btn-small" disabled={busy || !matches} onClick={remove}>{busy ? 'Deleting...' : 'Delete for good'}</button>
+            <button className="mff-btn mff-btn-small" style={{ marginLeft: '6px' }} disabled={busy} onClick={() => setPreview(null)}>Cancel</button>
           </div>
         </div>
       )}

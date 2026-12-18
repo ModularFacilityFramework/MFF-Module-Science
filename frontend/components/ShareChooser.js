@@ -3,7 +3,7 @@
 // first. The choice lives in the form's draft (kept per user), and is sent with
 // "Create".
 import React, { useEffect, useState } from 'react';
-import { ui, errorText } from '../lib/ui';
+import { errorText } from '../lib/ui';
 import { SHARE_BOXES, shareChoices } from '../lib/shareBoxes';
 
 export const validShares = (v) => Array.isArray(v) && v.every((s) => s && (s.member_type === 'user' || s.member_type === 'group') &&
@@ -30,9 +30,9 @@ function ShareChooser({ coreApi, ownerId, shares, onChange }) {
 
   return (
     <div>
-      <label style={ui.label}>Share with (optional; you can change this later on the project's Sharing tab) <coreApi.ui.HelpTip module="science" tab="science" tipKey="projects.share_with" /></label>
-      {error && <div style={ui.error}>{error}</div>}
-      {shares.length === 0 && <div style={ui.meta}>Nobody yet: only you{' '}(and administrators and developers) will see it.</div>}
+      <label className="mff-label">Share with (optional; you can change this later on the project's Sharing tab) <coreApi.ui.HelpTip module="science" tab="science" tipKey="projects.share_with" /></label>
+      {error && <div className="mff-error">{error}</div>}
+      {shares.length === 0 && <div className="mff-meta">Nobody yet: only you{' '}(and administrators and developers) will see it.</div>}
       <coreApi.ui.PeopleBoxes boxes={SHARE_BOXES} value={{ write: inBox('write'), read: inBox('read') }} onChange={change} choices={choices} outTitle="Not shared" />
     </div>
   );

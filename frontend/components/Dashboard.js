@@ -9,7 +9,7 @@ import ProjectsTab from './ProjectsTab';
 import MaterialsTab from './MaterialsTab';
 import RequestsTab from './RequestsTab';
 import SamplesPanel from './SamplesPanel';
-import { ui } from '../lib/ui';
+import { chip } from '../lib/ui';
 import { usePageAccess, PAGES } from '../lib/access';
 
 const TABS = [
@@ -43,8 +43,8 @@ function Notices({ info, isApprover, waitingForApprover, open }) {
     lines.push(['review', `${waitingForApprover} project request${waitingForApprover === 1 ? ' is' : 's are'} waiting for a decision.`, 'Review']);
   }
   return lines.map(([key, text, button]) => (
-    <div key={key} style={{ ...ui.hint, display: 'block' }}>
-      {text} <button style={{ ...ui.button(), marginLeft: '8px' }} onClick={open}>{button}</button>
+    <div key={key} className="mff-hint" style={{ display: 'block' }}>
+      {text} <button className="mff-btn mff-btn-primary mff-btn-small" style={{ marginLeft: '8px' }} onClick={open}>{button}</button>
     </div>
   ));
 }
@@ -69,19 +69,20 @@ function Dashboard({ coreApi }) {
   const currentKey = current ? current.key : null;
   useEffect(refresh, [refresh, currentKey]);
 
-  if (!current) return <div style={ui.empty}>You have no Science pages. An administrator can give you access on core's Access page.</div>;
+  if (!current) return <div className="mff-empty">You have no Science pages. An administrator can give you access on core's Access page.</div>;
 
   return (
     <div>
-      <div style={ui.tabBar}>
+      <div className="mff-tabs mff-subtabs" role="tablist">
         {tabs.map((tab) => (
-          <div key={tab.key} style={ui.tab(tab.key === current.key)} onClick={() => setActiveTab(tab.key)}>
-            {tab.label}{tab.key === 'requests' && isApprover && waitingForApprover > 0 && <span style={ui.chip('warn')}>{waitingForApprover}</span>}
-          </div>
+          <button key={tab.key} type="button" className="mff-tab" role="tab" aria-selected={tab.key === current.key} onClick={() => setActiveTab(tab.key)}>
+            {tab.label}{tab.key === 'requests' && isApprover && waitingForApprover > 0 && <span className={chip('warn')}>{waitingForApprover}</span>}
+          </button>
         ))}
-        <div style={{ marginLeft: 'auto', alignSelf: 'center', padding: '0 8px' }}><coreApi.ui.HelpIcon module="science" page="science" anchor={HELP_ANCHOR[current.key]} label={current.label} /></div>
+        <span className="mff-spacer" />
+        <div style={{ alignSelf: 'center', padding: '0 8px' }}><coreApi.ui.HelpIcon module="science" page="science" anchor={HELP_ANCHOR[current.key]} label={current.label} /></div>
       </div>
-      <div style={ui.panel}>
+      <div style={{ paddingTop: '10px' }}>
         {current.key !== 'requests' && tabVisible(pages, 'requests') && <Notices info={info} isApprover={isApprover} waitingForApprover={waitingForApprover} open={() => setActiveTab('requests')} />}
         <Active coreApi={coreApi} info={info} isApprover={isApprover} refresh={refresh} />
       </div>
