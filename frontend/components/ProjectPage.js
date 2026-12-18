@@ -57,7 +57,10 @@ const ITEM_COLUMNS = {
 };
 
 function ItemsPanel({ coreApi, project }) {
-  const table = coreApi.useSortedRows(project.items, ITEM_COLUMNS, { rememberAs: 'science.project.items', defaultSort: { column: 'updated_at', direction: 'desc' } });
+  const [search, setSearch] = coreApi.usePageState('science.project.itemsSearch', '', (v) => typeof v === 'string');
+  const needle = search.trim().toLowerCase();
+  const shown = project.items.filter((i) => !needle || `${i.module_id} ${i.item_type} ${i.title} ${i.status || ''} ${i.created_by_label}`.toLowerCase().includes(needle));
+  const table = coreApi.useSortedRows(shown, ITEM_COLUMNS, { rememberAs: 'science.project.items', defaultSort: { column: 'updated_at', direction: 'desc' } });
   const ownOnly = project.items_own_only && <div className="mff-hint">In the Project template you see only the items you made.</div>;
   if (!project.items.length) {
     return <div>{ownOnly}<div className="mff-empty">Nothing has been run or recorded in this project yet. Other modules add their jobs here.</div></div>;
@@ -65,7 +68,11 @@ function ItemsPanel({ coreApi, project }) {
   return (
     <div>
       {ownOnly}
-      <div className="mff-table-wrap">
+      <div className="mff-toolbar">
+        <input className="mff-input" style={{ minWidth: '240px' }} placeholder="Search module, type, title or person" value={search} onChange={(e) => setSearch(e.target.value)} />
+      </div>
+      {shown.length === 0 && <div className="mff-empty">No item matches.</div>}
+      {shown.length > 0 && <div className="mff-table-wrap">
         <table className="mff-table">
           <thead><tr>{ITEM_HEADERS.map(([key, label, tipKey]) => (
                 <coreApi.ui.SortHeader key={key} table={table} column={key} label={label}>
@@ -74,7 +81,7 @@ function ItemsPanel({ coreApi, project }) {
               ))}</tr></thead>
           <tbody>{table.rows.map((i) => <ItemRow key={i.id} coreApi={coreApi} item={i} />)}</tbody>
         </table>
-      </div>
+      </div>}
     </div>
   );
 }
@@ -106,33 +113,39 @@ function OverviewPanel({ coreApi, project, reload, onDeleted }) {
 
   return (
     <div>
-      {error && <div className="mff-error">{error}</div>}
-      {draft === null ? (
-        <div>
-          <div className="mff-box-title" style={{ margin: '0 0 6px' }}>{project.title}</div>
-          <div style={{ whiteSpace: 'pre-wrap', marginBottom: '10px' }}>{project.description || <span className="mff-muted" style={{ fontStyle: 'italic' }}>No description.</span>}</div>
-          {project.can_manage && <button className="mff-btn mff-btn-primary" onClick={() => setDraft({ title: project.title, description: project.description || '' })}>Edit</button>}
-          {project.can_manage && !project.is_personal && (
-            <button className="mff-btn" style={{ marginLeft: '6px' }} disabled={saving} onClick={() => save({ archived: !project.archived })}>
-              {project.archived ? 'Restore from archive' : 'Archive'}
-            </button>
+      {error && draft === null && <div className="mff-error">{error}</div>}
+      <div>
+        <div className="mff-box-title" style={{ margin: '0 0 6px' }}>{project.title}</div>
+        <div style={{ whiteSpace: 'pre-wrap', marginBottom: '10px' }}>{project.description || <span className="mff-muted" style={{ fontStyle: 'italic' }}>No description.</span>}</div>
+        {project.can_manage && <button className="mff-btn mff-btn-primary" onClick={() => setDraft({ title: project.title, description: project.description || '' })}>Edit</button>}
+        {project.can_manage && !project.is_personal && (
+          <button className="mff-btn" style={{ marginLeft: '6px' }} disabled={saving} onClick={() => save({ archived: !project.archived })}>
+            {project.archived ? 'Restore from archive' : 'Archive'}
+          </button>
+        )}
+        {project.can_mark_personal && (
+          <button className="mff-btn" style={{ marginLeft: '6px' }} disabled={saving} onClick={markAll}>Make this my ALL place</button>
+        )}
+        {project.is_personal && <div className="mff-hint" style={{ display: 'block', marginTop: '10px' }}>This is an ALL place: it is for its owner only, and cannot be shared, handed over, archived or deleted.</div>}
+      </div>
+      {draft !== null && (
+        <coreApi.ui.Dialog
+          title="Edit project"
+          onClose={resetDraft}
+          width={640}
+          actions={(
+            <>
+              <button className="mff-btn mff-btn-primary" disabled={saving || !draft.title.trim()} onClick={() => save({ title: draft.title, description: draft.description }, resetDraft)}>{saving ? 'Saving...' : 'Save'}</button>
+              <button className="mff-btn" onClick={resetDraft}>Cancel</button>
+            </>
           )}
-          {project.can_mark_personal && (
-            <button className="mff-btn" style={{ marginLeft: '6px' }} disabled={saving} onClick={markAll}>Make this my ALL place</button>
-          )}
-          {project.is_personal && <div className="mff-hint" style={{ display: 'block', marginTop: '10px' }}>This is an ALL place: it is for its owner only, and cannot be shared, handed over, archived or deleted.</div>}
-        </div>
-      ) : (
-        <div>
+        >
           <label className="mff-label">Title</label>
           <input className="mff-input mff-input-block" maxLength={255} value={draft.title} onChange={(e) => setDraft({ ...draft, title: e.target.value })} />
           <label className="mff-label">Description</label>
           <textarea className="mff-input" rows={5} value={draft.description} onChange={(e) => setDraft({ ...draft, description: e.target.value })} />
-          <div style={{ marginTop: '10px' }}>
-            <button className="mff-btn mff-btn-primary" disabled={saving || !draft.title.trim()} onClick={() => save({ title: draft.title, description: draft.description }, resetDraft)}>{saving ? 'Saving...' : 'Save'}</button>
-            <button className="mff-btn" style={{ marginLeft: '6px' }} onClick={resetDraft}>Cancel</button>
-          </div>
-        </div>
+          {error && <div className="mff-error">{error}</div>}
+        </coreApi.ui.Dialog>
       )}
       <table className="mff-table" style={{ marginTop: '12px', maxWidth: '640px' }}>
         <tbody>

@@ -53,7 +53,7 @@ function PeopleChoice({ coreApi, label, boxTitle, tipKey, options, chosen, onCha
   );
 }
 
-function SampleForm({ coreApi, draft, setDraft, choices, fixedProject, onSave, onCancel, saving }) {
+function SampleForm({ coreApi, draft, setDraft, choices, fixedProject, onSave, onCancel, saving, error }) {
   const set = (key, value) => setDraft({ ...draft, [key]: value });
   const text = (key, label, tipKey, max, required = false) => (
     <>
@@ -66,8 +66,17 @@ function SampleForm({ coreApi, draft, setDraft, choices, fixedProject, onSave, o
     ? choices.projects
     : [{ id: Number(draft.project_id), label: draft.project_label }, ...choices.projects];
   return (
-    <div className="mff-box" style={{ marginBottom: '12px', maxWidth: '720px' }}>
-      <strong >{draft.id ? 'Edit sample declaration' : 'New sample declaration'}</strong>
+    <coreApi.ui.Dialog
+      title={draft.id ? 'Edit sample declaration' : 'New sample declaration'}
+      onClose={onCancel}
+      width={760}
+      actions={(
+        <>
+          <button className="mff-btn mff-btn-primary" disabled={saving || !draft.sample_name.trim() || !draft.project_id} onClick={onSave}>{saving ? 'Saving...' : draft.id ? 'Save' : 'Create'}</button>
+          <button className="mff-btn" onClick={onCancel}>Cancel</button>
+        </>
+      )}
+    >
       {!fixedProject && (
         <>
           <label className="mff-label">Project * <coreApi.ui.HelpTip module="science" tab="science" tipKey="samples.project" /></label>
@@ -85,11 +94,8 @@ function SampleForm({ coreApi, draft, setDraft, choices, fixedProject, onSave, o
         chosen={draft.pi_ids} onChange={(v) => set('pi_ids', v)} />
       <PeopleChoice coreApi={coreApi} label="Users" boxTitle="Users" tipKey="samples.users" options={withKept(choices.users, draft.kept_users)}
         chosen={draft.user_ids} onChange={(v) => set('user_ids', v)} />
-      <div style={{ marginTop: '12px' }}>
-        <button className="mff-btn mff-btn-primary" disabled={saving || !draft.sample_name.trim() || !draft.project_id} onClick={onSave}>{saving ? 'Saving...' : draft.id ? 'Save' : 'Create'}</button>
-        <button className="mff-btn" style={{ marginLeft: '6px' }} onClick={onCancel}>Cancel</button>
-      </div>
-    </div>
+      {error && <div className="mff-error">{error}</div>}
+    </coreApi.ui.Dialog>
   );
 }
 
@@ -189,12 +195,12 @@ function SamplesPanel({ coreApi, projectId = null, canWrite = true }) {
 
   return (
     <div>
-      {error && <div className="mff-error">{error}</div>}
+      {error && draft === null && <div className="mff-error">{error}</div>}
       {draft !== null && choices && (
-        <SampleForm coreApi={coreApi} draft={draft} setDraft={setDraft} choices={choices} fixedProject={!!projectId} onSave={save} onCancel={resetDraft} saving={saving} />
+        <SampleForm coreApi={coreApi} draft={draft} setDraft={setDraft} choices={choices} fixedProject={!!projectId} onSave={save} onCancel={resetDraft} saving={saving} error={error} />
       )}
       <div className="mff-toolbar">
-        {draft === null && canAdd && <button className="mff-btn mff-btn-primary" onClick={startNew}>+ New sample declaration</button>}
+        {canAdd && <button className="mff-btn mff-btn-primary" onClick={startNew}>+ New sample declaration</button>}
         <input className="mff-input" style={{ minWidth: '240px' }} placeholder="Search sample, organism, PI, user" value={search} onChange={(e) => setSearch(e.target.value)} />
         {!projectId && (
           <select className="mff-input" value={activeFilter} onChange={(e) => setProjectFilter(e.target.value)}>
@@ -228,7 +234,7 @@ function SamplesPanel({ coreApi, projectId = null, canWrite = true }) {
                   {!projectId && <td>{projectText(s.project)}</td>}
                   <td style={{ whiteSpace: 'nowrap' }}>{coreApi.dates.formatDateTime(s.updated_at, '')}</td>
                   <td style={{ whiteSpace: 'nowrap' }}>
-                    {canWritePage && s.can_change && draft === null && <button className="mff-btn mff-btn-small" onClick={() => edit(s)}>Edit</button>}
+                    {canWritePage && s.can_change && <button className="mff-btn mff-btn-small" onClick={() => edit(s)}>Edit</button>}
                     {canWritePage && s.can_change && <button className="mff-btn mff-btn-danger mff-btn-small" style={{ marginLeft: '6px' }} onClick={() => remove(s)}>Delete</button>}
                   </td>
                 </tr>

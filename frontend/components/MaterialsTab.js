@@ -21,11 +21,20 @@ const COLUMNS = {
 };
 const validForm = (f) => f === null || (f && typeof f === 'object' && KINDS.includes(f.kind) && typeof f.name === 'string');
 
-function MaterialForm({ coreApi, form, setForm, onSave, onCancel, saving }) {
+function MaterialForm({ coreApi, form, setForm, onSave, onCancel, saving, error }) {
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
   return (
-    <div className="mff-box" style={{ marginBottom: '16px' }}>
-      <strong style={{ fontSize: '13px' }}>{form.id ? 'Edit' : 'New'} {KIND_LABELS[form.kind].toLowerCase()}</strong>
+    <coreApi.ui.Dialog
+      title={`${form.id ? 'Edit' : 'New'} ${KIND_LABELS[form.kind].toLowerCase()}`}
+      onClose={onCancel}
+      width={640}
+      actions={(
+        <>
+          <button className="mff-btn mff-btn-primary" disabled={saving || !form.name.trim()} onClick={onSave}>{saving ? 'Saving...' : 'Save'}</button>
+          <button className="mff-btn" onClick={onCancel}>Cancel</button>
+        </>
+      )}
+    >
       {!form.id && (
         <div>
           <label className="mff-label">Kind <coreApi.ui.HelpTip module="science" tab="science" tipKey="materials.kind" /></label>
@@ -59,11 +68,8 @@ function MaterialForm({ coreApi, form, setForm, onSave, onCancel, saving }) {
         <option value="private">Private - only usable in my own projects</option>
         <option value="public">Public - others can find it and use it in their projects</option>
       </select>
-      <div style={{ marginTop: '10px' }}>
-        <button className="mff-btn mff-btn-primary" disabled={saving || !form.name.trim()} onClick={onSave}>{saving ? 'Saving...' : 'Save'}</button>
-        <button className="mff-btn" style={{ marginLeft: '6px' }} onClick={onCancel}>Cancel</button>
-      </div>
-    </div>
+      {error && <div className="mff-error">{error}</div>}
+    </coreApi.ui.Dialog>
   );
 }
 
@@ -133,11 +139,11 @@ function MaterialsTab({ coreApi }) {
         </select>
         <input className="mff-input" style={{ minWidth: '220px' }} placeholder="Search name, UniProt or owner" value={search} onChange={(e) => setSearch(e.target.value)} />
         <span style={{ flex: 1 }} />
-        {canWritePage && form === null && <button className="mff-btn mff-btn-primary" onClick={() => setForm({ ...EMPTY, kind: kind === 'all' ? 'protein' : kind })}>+ New record</button>}
+        {canWritePage && <button className="mff-btn mff-btn-primary" onClick={() => setForm({ ...EMPTY, kind: kind === 'all' ? 'protein' : kind })}>+ New record</button>}
       </div>
 
-      {form !== null && <MaterialForm coreApi={coreApi} form={form} setForm={setForm} onSave={save} onCancel={resetForm} saving={saving} />}
-      {error && <div className="mff-error">{error}</div>}
+      {form !== null && <MaterialForm coreApi={coreApi} form={form} setForm={setForm} onSave={save} onCancel={resetForm} saving={saving} error={error} />}
+      {error && form === null && <div className="mff-error">{error}</div>}
 
       {rows === null ? (
         <div className="mff-loading">Loading...</div>

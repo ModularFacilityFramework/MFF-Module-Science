@@ -46,7 +46,7 @@ function Decision({ coreApi, r }) {
   );
 }
 
-function RequestForm({ coreApi, onSent }) {
+function RequestForm({ coreApi, onSent, onClose }) {
   const { api } = coreApi;
   const [draft, setDraft, resetDraft] = coreApi.usePageState('science.requests.draft', EMPTY_DRAFT, validDraft);
   const [options, setOptions] = useState({ groups: [], pis: [] });
@@ -61,18 +61,28 @@ function RequestForm({ coreApi, onSent }) {
   }, [api]);
 
   const set = (field, value) => setDraft({ ...draft, [field]: value });
+  const cancel = () => { resetDraft(); onClose(); };
   function send() {
     setBusy(true);
     setError('');
     api.post('/science/requests', draft)
-      .then(() => { resetDraft(); onSent(); })
+      .then(() => { resetDraft(); onClose(); onSent(); })
       .catch((err) => setError(errorText(err)))
       .finally(() => setBusy(false));
   }
 
   return (
-    <div className="mff-box" style={{ marginBottom: '16px', maxWidth: '720px' }}>
-      <strong style={{ fontSize: '13px' }}>Request a project</strong>
+    <coreApi.ui.Dialog
+      title="Request a project"
+      onClose={cancel}
+      width={640}
+      actions={(
+        <>
+          <button className="mff-btn mff-btn-primary" disabled={busy || !draft.title.trim() || !draft.description.trim()} onClick={send}>{busy ? 'Sending...' : 'Send request'}</button>
+          <button className="mff-btn" onClick={cancel}>Cancel</button>
+        </>
+      )}
+    >
       <label className="mff-label">Title <coreApi.ui.HelpTip module="science" tab="science" tipKey="requests.title" /></label>
       <input className="mff-input mff-input-block" maxLength={255} value={draft.title} onChange={(e) => set('title', e.target.value)} />
       <label className="mff-label">What is it for? (a few lines) <coreApi.ui.HelpTip module="science" tab="science" tipKey="requests.purpose" /></label>
@@ -85,10 +95,7 @@ function RequestForm({ coreApi, onSent }) {
         <coreApi.ui.HelpTip module="science" tab="science" tipKey="requests.pi" />
       </div>
       {error && <div className="mff-error">{error}</div>}
-      <div style={{ marginTop: '12px' }}>
-        <button className="mff-btn mff-btn-primary" disabled={busy || !draft.title.trim() || !draft.description.trim()} onClick={send}>{busy ? 'Sending...' : 'Send request'}</button>
-      </div>
-    </div>
+    </coreApi.ui.Dialog>
   );
 }
 
@@ -123,10 +130,13 @@ function ReviewPanel({ coreApi, onDecided, canDecide }) {
   const { api } = coreApi;
   const [filter, setFilter] = coreApi.usePageState('science.requests.filter', 'pending', FILTERS.map((f) => f[0]));
   const [notes, setNotes] = coreApi.usePageState('science.requests.notes', {}, validNotes);
+  const [search, setSearch] = coreApi.usePageState('science.requests.search', '', (v) => typeof v === 'string');
   const [rows, setRows] = useState(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const table = coreApi.useSortedRows(rows || [], COLUMNS, { rememberAs: 'science.requests.review', defaultSort: { column: 'created_at', direction: 'asc' } });
+  const needle = search.trim().toLowerCase();
+  const shown = (rows || []).filter((r) => !needle || `${r.requester_label} ${r.title} ${r.description} ${r.group_label || ''} ${r.pi_label || ''}`.toLowerCase().includes(needle));
+  const table = coreApi.useSortedRows(shown, COLUMNS, { rememberAs: 'science.requests.review', defaultSort: { column: 'created_at', direction: 'asc' } });
 
   const load = useCallback(() => {
     api.get('/science/approvals', { params: { status: filter } })
@@ -156,13 +166,14 @@ function ReviewPanel({ coreApi, onDecided, canDecide }) {
         <select className="mff-input" value={filter} onChange={(e) => setFilter(e.target.value)}>
           {FILTERS.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
         </select>
+        <input className="mff-input" style={{ minWidth: '220px' }} placeholder="Search person, title, group or PI" value={search} onChange={(e) => setSearch(e.target.value)} />
       </div>
       <p className="mff-meta">{canDecide ? 'Approving creates the project, with the person who asked as its owner.' : 'You can see the requests but not decide them.'}</p>
       {error && <div className="mff-error">{error}</div>}
       {rows === null ? (
         <div className="mff-loading">Loading...</div>
-      ) : rows.length === 0 ? (
-        <div className="mff-empty">{filter === 'pending' ? 'No request is waiting.' : 'No requests to show.'}</div>
+      ) : shown.length === 0 ? (
+        <div className="mff-empty">{rows.length && needle ? 'No request matches.' : filter === 'pending' ? 'No request is waiting.' : 'No requests to show.'}</div>
       ) : (
         <div className="mff-table-wrap">
           <table className="mff-table">
@@ -207,6 +218,7 @@ function RequestsTab({ coreApi, info, isApprover, refresh }) {
   const [mine, setMine] = useState(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [formOpen, setFormOpen, resetFormOpen] = coreApi.usePageState('science.requests.formOpen', false, (v) => typeof v === 'boolean');
   const pages = usePageAccess(coreApi);
   const ownRequests = pages.has(PAGES.requests);
   const canChange = pages.canWrite(PAGES.requests);
@@ -249,7 +261,10 @@ function RequestsTab({ coreApi, info, isApprover, refresh }) {
     <div>
       {isApprover && <ReviewPanel coreApi={coreApi} onDecided={changed} canDecide={pages.canWrite(PAGES.approvals)} />}
       {error && <div className="mff-error">{error}</div>}
-      {canChange && info && info.can_request && mine !== null && !waiting && <RequestForm coreApi={coreApi} onSent={changed} />}
+      {canChange && info && info.can_request && mine !== null && !waiting && (
+        <div className="mff-toolbar"><button className="mff-btn mff-btn-primary" onClick={() => setFormOpen(true)}>+ Request a project</button></div>
+      )}
+      {formOpen && canChange && info && info.can_request && mine !== null && !waiting && <RequestForm coreApi={coreApi} onSent={changed} onClose={resetFormOpen} />}
       {ownRequests && info && info.can_create && (
         <p className="mff-meta">You can create a project yourself with "+ New project" on the Projects tab.</p>
       )}

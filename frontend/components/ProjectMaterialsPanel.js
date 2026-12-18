@@ -37,6 +37,15 @@ function ProjectMaterialsPanel({ coreApi, project, reload }) {
 
   return (
     <div>
+      {project.can_write && (
+        <div className="mff-toolbar">
+          <select className="mff-input" style={{ minWidth: '300px' }} value={pick} onChange={(e) => setPick(e.target.value)}>
+            <option value="">{candidates.length ? 'Add an existing record...' : 'No other records available - create one in the Materials tab'}</option>
+            {candidates.map((m) => <option key={m.id} value={m.id}>{KIND_LABELS[m.kind]}: {m.name} ({m.owner_label}, {m.visibility})</option>)}
+          </select>
+          <button className="mff-btn mff-btn-primary" disabled={busy || !pick} onClick={() => run(api.post(`/science/projects/${project.id}/materials`, { material_id: Number(pick) }).then(() => setPick('')))}>Add to project</button>
+        </div>
+      )}
       {error && <div className="mff-error">{error}</div>}
       {project.materials.length === 0 ? (
         <div className="mff-empty">No proteins, complexes or ligands in this project yet.</div>
@@ -61,15 +70,6 @@ function ProjectMaterialsPanel({ coreApi, project, reload }) {
               ))}
             </tbody>
           </table>
-        </div>
-      )}
-      {project.can_write && (
-        <div className="mff-toolbar" style={{ marginTop: '16px' }}>
-          <select className="mff-input" style={{ minWidth: '300px' }} value={pick} onChange={(e) => setPick(e.target.value)}>
-            <option value="">{candidates.length ? 'Add an existing record...' : 'No other records available - create one in the Materials tab'}</option>
-            {candidates.map((m) => <option key={m.id} value={m.id}>{KIND_LABELS[m.kind]}: {m.name} ({m.owner_label}, {m.visibility})</option>)}
-          </select>
-          <button className="mff-btn mff-btn-primary" disabled={busy || !pick} onClick={() => run(api.post(`/science/projects/${project.id}/materials`, { material_id: Number(pick) }).then(() => setPick('')))}>Add to project</button>
         </div>
       )}
     </div>

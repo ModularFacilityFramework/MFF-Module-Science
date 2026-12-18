@@ -69,25 +69,31 @@ function ProjectList({ coreApi, onOpen, canCreate, refresh }) {
         <input className="mff-input" style={{ minWidth: '220px' }} placeholder="Search number, title or owner" value={search} onChange={(e) => setSearch(e.target.value)} />
         <label className="mff-meta"><input type="checkbox" checked={archived} onChange={(e) => setArchived(e.target.checked)} /> Show archived <coreApi.ui.HelpTip module="science" tab="science" tipKey="projects.show_archived" /></label>
         <span style={{ flex: 1 }} />
-        {canCreate && draft === null && <button className="mff-btn mff-btn-primary" onClick={() => setDraft({ title: '', description: '', shares: [] })}>+ New project</button>}
+        {canCreate && <button className="mff-btn mff-btn-primary" onClick={() => setDraft({ title: '', description: '', shares: [] })}>+ New project</button>}
       </div>
 
       {canCreate && draft !== null && (
-        <div className="mff-box" style={{ marginBottom: '16px' }}>
-          <strong style={{ fontSize: '13px' }}>New project</strong>
+        <coreApi.ui.Dialog
+          title="New project"
+          onClose={resetDraft}
+          width={640}
+          actions={(
+            <>
+              <button className="mff-btn mff-btn-primary" disabled={saving || !draft.title.trim()} onClick={create}>{saving ? 'Creating...' : 'Create'}</button>
+              <button className="mff-btn" onClick={resetDraft}>Cancel</button>
+            </>
+          )}
+        >
           <label className="mff-label">Title <coreApi.ui.HelpTip module="science" tab="science" tipKey="projects.title" /></label>
           <input className="mff-input mff-input-block" value={draft.title} maxLength={255} onChange={(e) => setDraft({ ...draft, title: e.target.value })} />
           <label className="mff-label">Description (optional) <coreApi.ui.HelpTip module="science" tab="science" tipKey="projects.description" /></label>
           <textarea className="mff-input" rows={3} value={draft.description} onChange={(e) => setDraft({ ...draft, description: e.target.value })} />
           <ShareChooser coreApi={coreApi} ownerId={myId} shares={draft.shares || []} onChange={(shares) => setDraft({ ...draft, shares })} />
-          <div style={{ marginTop: '10px' }}>
-            <button className="mff-btn mff-btn-primary" disabled={saving || !draft.title.trim()} onClick={create}>{saving ? 'Creating...' : 'Create'}</button>
-            <button className="mff-btn" style={{ marginLeft: '6px' }} onClick={resetDraft}>Cancel</button>
-          </div>
-        </div>
+          {error && <div className="mff-error">{error}</div>}
+        </coreApi.ui.Dialog>
       )}
 
-      {error && <div className="mff-error">{error}</div>}
+      {error && draft === null && <div className="mff-error">{error}</div>}
       {projects === null ? (
         <div className="mff-loading">Loading...</div>
       ) : filtered.length === 0 ? (

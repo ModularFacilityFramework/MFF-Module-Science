@@ -127,10 +127,8 @@ function SharingPanel({ coreApi, project, reload }) {
         <div style={{ marginTop: '16px' }}>
           <strong style={{ fontSize: '13px' }}>Hand the project over</strong> <coreApi.ui.HelpTip module="science" tab="science" tipKey="sharing.hand_over" anchor="sharing" />
           <div className="mff-toolbar" style={{ marginTop: '8px' }}>
-            <select className="mff-input" style={{ minWidth: '240px' }} value={newOwner} onChange={(e) => setNewOwner(e.target.value)}>
-              <option value="">New owner...</option>
-              {targets.users.filter((u) => u.id !== project.owner.id).map((u) => <option key={u.id} value={u.id}>{u.label}</option>)}
-            </select>
+            <coreApi.ui.UserPicker mode="single" label="New owner" value={newOwner ? Number(newOwner) : null} onChange={(id) => setNewOwner(id ? String(id) : '')}
+              mayOffer={(user) => Number(user.id) !== Number(project.owner.id) && targets.users.some((u) => u.id === Number(user.id))} />
             <button className="mff-btn" disabled={busy || !newOwner} onClick={handOver}>Hand over</button>
           </div>
         </div>
