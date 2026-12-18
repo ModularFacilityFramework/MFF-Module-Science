@@ -10,8 +10,6 @@ import MaterialsTab from './MaterialsTab';
 import RequestsTab from './RequestsTab';
 import SamplesPanel from './SamplesPanel';
 import { ui } from '../lib/ui';
-import { Help } from '../lib/help';
-import { usePageStateSafe } from '../lib/usePageStateSafe';
 import { usePageAccess, PAGES } from '../lib/access';
 
 const TABS = [
@@ -53,7 +51,7 @@ function Notices({ info, isApprover, waitingForApprover, open }) {
 
 function Dashboard({ coreApi }) {
   const { api } = coreApi;
-  const [activeTab, setActiveTab] = usePageStateSafe(coreApi, 'science.main.tab', 'projects', TAB_KEYS);
+  const [activeTab, setActiveTab] = coreApi.usePageState('science.main.tab', 'projects', TAB_KEYS);
   const pages = usePageAccess(coreApi);
   const tabs = TABS.filter((t) => tabVisible(pages, t.key));
   const current = tabs.find((t) => t.key === activeTab) || tabs[0] || null;
@@ -81,7 +79,7 @@ function Dashboard({ coreApi }) {
             {tab.label}{tab.key === 'requests' && isApprover && waitingForApprover > 0 && <span style={ui.chip('warn')}>{waitingForApprover}</span>}
           </div>
         ))}
-        <div style={{ marginLeft: 'auto', alignSelf: 'center', padding: '0 8px' }}><Help coreApi={coreApi} anchor={HELP_ANCHOR[current.key]} label={current.label} /></div>
+        <div style={{ marginLeft: 'auto', alignSelf: 'center', padding: '0 8px' }}><coreApi.ui.HelpIcon module="science" page="science" anchor={HELP_ANCHOR[current.key]} label={current.label} /></div>
       </div>
       <div style={ui.panel}>
         {current.key !== 'requests' && tabVisible(pages, 'requests') && <Notices info={info} isApprover={isApprover} waitingForApprover={waitingForApprover} open={() => setActiveTab('requests')} />}

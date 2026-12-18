@@ -1,5 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
+require('./helpers/coreStub');
 const { pickTemplateOwner, ensureTemplate } = require('../services/template');
 const { parseOldItem, adoptItems, listItems, MAX_BATCH } = require('../services/items');
 const { resolveAccess, itemsLimitedTo } = require('../services/access');

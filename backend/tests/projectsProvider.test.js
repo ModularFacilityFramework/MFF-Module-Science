@@ -2,6 +2,7 @@
 // imports nothing, so it is loaded here as an ES module straight from source.
 const test = require('node:test');
 const assert = require('node:assert/strict');
+require('./helpers/coreStub');
 const fs = require('node:fs');
 const path = require('node:path');
 

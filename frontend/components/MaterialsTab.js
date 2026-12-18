@@ -4,9 +4,6 @@
 // projects, so others create their own record.
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { ui, errorText } from '../lib/ui';
-import { Tip } from '../lib/help';
-import { usePageStateSafe } from '../lib/usePageStateSafe';
-import { useSortedRowsSafe, sortHeaders } from '../lib/sorting';
 import { usePageAccess, PAGES } from '../lib/access';
 import { KIND_LABELS } from './ProjectMaterialsPanel';
 
@@ -31,7 +28,7 @@ function MaterialForm({ coreApi, form, setForm, onSave, onCancel, saving }) {
       <strong style={{ fontSize: '13px' }}>{form.id ? 'Edit' : 'New'} {KIND_LABELS[form.kind].toLowerCase()}</strong>
       {!form.id && (
         <div>
-          <label style={ui.label}>Kind <Tip coreApi={coreApi} tipKey="materials.kind" /></label>
+          <label style={ui.label}>Kind <coreApi.ui.HelpTip module="science" tab="science" tipKey="materials.kind" /></label>
           <select style={ui.input} value={form.kind} onChange={set('kind')}>{KINDS.map((k) => <option key={k} value={k}>{KIND_LABELS[k]}</option>)}</select>
         </div>
       )}
@@ -39,25 +36,25 @@ function MaterialForm({ coreApi, form, setForm, onSave, onCancel, saving }) {
       <input style={{ ...ui.input, width: '100%', boxSizing: 'border-box' }} maxLength={255} value={form.name} onChange={set('name')} />
       {form.kind === 'protein' && (
         <div>
-          <label style={ui.label}>UniProt ID (optional) <Tip coreApi={coreApi} tipKey="materials.uniprot_id" /></label>
+          <label style={ui.label}>UniProt ID (optional) <coreApi.ui.HelpTip module="science" tab="science" tipKey="materials.uniprot_id" /></label>
           <input style={ui.input} maxLength={40} value={form.uniprot_id} onChange={set('uniprot_id')} />
         </div>
       )}
       {form.kind !== 'ligand' && (
         <div>
-          <label style={ui.label}>Sequence (optional) <Tip coreApi={coreApi} tipKey="materials.sequence" /></label>
+          <label style={ui.label}>Sequence (optional) <coreApi.ui.HelpTip module="science" tab="science" tipKey="materials.sequence" /></label>
           <textarea style={{ ...ui.textarea, fontFamily: 'monospace' }} rows={4} value={form.sequence} onChange={set('sequence')} />
         </div>
       )}
       {form.kind === 'ligand' && (
         <div>
-          <label style={ui.label}>SMILES (optional) <Tip coreApi={coreApi} tipKey="materials.smiles" /></label>
+          <label style={ui.label}>SMILES (optional) <coreApi.ui.HelpTip module="science" tab="science" tipKey="materials.smiles" /></label>
           <input style={{ ...ui.input, width: '100%', boxSizing: 'border-box', fontFamily: 'monospace' }} value={form.smiles} onChange={set('smiles')} />
         </div>
       )}
       <label style={ui.label}>Description (optional){form.kind === 'complex' ? ' - e.g. which components it is made of' : ''}</label>
       <textarea style={ui.textarea} rows={3} value={form.description} onChange={set('description')} />
-      <label style={ui.label}>Visibility <Tip coreApi={coreApi} tipKey="materials.visibility" /></label>
+      <label style={ui.label}>Visibility <coreApi.ui.HelpTip module="science" tab="science" tipKey="materials.visibility" /></label>
       <select style={ui.input} value={form.visibility} onChange={set('visibility')}>
         <option value="private">Private - only usable in my own projects</option>
         <option value="public">Public - others can find it and use it in their projects</option>
@@ -73,15 +70,14 @@ function MaterialForm({ coreApi, form, setForm, onSave, onCancel, saving }) {
 function MaterialsTab({ coreApi }) {
   const { api, useAuth, useRoles } = coreApi;
   const { userData } = useAuth();
-  const { hasAnyRole } = useRoles(userData);
+  const { isAdministrator } = useRoles(userData);
   const myId = userData && userData.user ? userData.user.id : null;
-  const isStaff = hasAnyRole(['administrator', 'developer']);
   const canWritePage = usePageAccess(coreApi).canWrite(PAGES.materials);
 
-  const [kind, setKind] = usePageStateSafe(coreApi, 'science.materials.kind', 'all', ['all', ...KINDS]);
-  const [scope, setScope] = usePageStateSafe(coreApi, 'science.materials.scope', 'visible', SCOPES.map((s) => s[0]));
-  const [search, setSearch] = usePageStateSafe(coreApi, 'science.materials.search', '', (v) => typeof v === 'string');
-  const [form, setForm, resetForm] = usePageStateSafe(coreApi, 'science.materials.form', null, validForm);
+  const [kind, setKind] = coreApi.usePageState('science.materials.kind', 'all', ['all', ...KINDS]);
+  const [scope, setScope] = coreApi.usePageState('science.materials.scope', 'visible', SCOPES.map((s) => s[0]));
+  const [search, setSearch] = coreApi.usePageState('science.materials.search', '', (v) => typeof v === 'string');
+  const [form, setForm, resetForm] = coreApi.usePageState('science.materials.form', null, validForm);
   const [rows, setRows] = useState(null);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
@@ -99,7 +95,7 @@ function MaterialsTab({ coreApi }) {
     const needle = search.trim().toLowerCase();
     return (rows || []).filter((m) => !needle || `${m.name} ${m.uniprot_id || ''} ${m.owner_label}`.toLowerCase().includes(needle));
   }, [rows, search]);
-  const table = useSortedRowsSafe(coreApi, shown, COLUMNS, { rememberAs: 'science.materials.table', defaultSort: { column: 'name', direction: 'asc' } });
+  const table = coreApi.useSortedRows(shown, COLUMNS, { rememberAs: 'science.materials.table', defaultSort: { column: 'name', direction: 'asc' } });
 
   function save() {
     setSaving(true);
@@ -123,7 +119,7 @@ function MaterialsTab({ coreApi }) {
   }
 
   // Core's page level (write on Materials), then whose record it is.
-  const canChange = (m) => canWritePage && (isStaff || m.owner_user_id === myId);
+  const canChange = (m) => canWritePage && (isAdministrator || m.owner_user_id === myId);
 
   return (
     <div>
@@ -150,7 +146,11 @@ function MaterialsTab({ coreApi }) {
       ) : (
         <div style={ui.wrapper}>
           <table style={ui.table}>
-            <thead style={ui.thead}><tr>{sortHeaders(coreApi, table, HEADERS, ui.th)}<th style={ui.th} /></tr></thead>
+            <thead style={ui.thead}><tr>{HEADERS.map(([key, label, tipKey]) => (
+                <coreApi.ui.SortHeader key={key} table={table} column={key} label={label} style={ui.th}>
+                  {tipKey ? <coreApi.ui.HelpTip module="science" tab="science" tipKey={tipKey}>{label}</coreApi.ui.HelpTip> : label}
+                </coreApi.ui.SortHeader>
+              ))}<th style={ui.th} /></tr></thead>
             <tbody>
               {table.rows.map((m) => (
                 <tr key={m.id}>

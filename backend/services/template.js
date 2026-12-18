@@ -6,7 +6,7 @@
 // Owner: the first administrator or developer. Everyone has read access; the
 // owner can change that like any other share. It is found by its row in
 // science_template, never by its title, which the owner may change.
-const { STAFF_ROLES } = require('./access');
+const { isStaff } = require('./access');
 const { assignNumber } = require('./projects');
 
 const TITLE = 'Project template';
@@ -32,7 +32,7 @@ function pickTemplateOwner(users) {
     u.account_type !== 'no_login' &&
     !u.registration_pending &&
     u.status !== 'inactive' &&
-    (u.roles || []).some((r) => STAFF_ROLES.includes(String(r).toLowerCase())));
+    isStaff(u));
   staff.sort((a, b) => Number(a.id) - Number(b.id));
   return staff[0] || null;
 }

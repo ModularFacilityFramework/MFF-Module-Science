@@ -2,12 +2,8 @@
 // the requests to decide. Core's page levels say who sees and changes what here
 // ("requests", "project_approvals"); the backend checks every call.
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { formatDateTime } from '../lib/dates';
 import { ui, errorText } from '../lib/ui';
-import { Tip } from '../lib/help';
-import { usePageStateSafe } from '../lib/usePageStateSafe';
 import { projectsChanged } from '../lib/projectsChanged';
-import { useSortedRowsSafe, sortHeaders } from '../lib/sorting';
 import { usePageAccess, PAGES } from '../lib/access';
 
 const STATUS_LABELS = { pending: 'Waiting', approved: 'Approved', declined: 'Declined', cancelled: 'Cancelled' };
@@ -44,7 +40,7 @@ function Decision({ coreApi, r }) {
   if (r.status !== 'approved' && r.status !== 'declined') return null;
   return (
     <div style={ui.meta}>
-      {r.decided_by_label ? `by ${r.decided_by_label}` : ''}{r.decided_at ? `, ${formatDateTime(coreApi, r.decided_at)}` : ''}
+      {r.decided_by_label ? `by ${r.decided_by_label}` : ''}{r.decided_at ? `, ${coreApi.dates.formatDateTime(r.decided_at, '')}` : ''}
       {r.decision_note && <div style={{ whiteSpace: 'pre-wrap' }}>{r.decision_note}</div>}
     </div>
   );
@@ -52,12 +48,11 @@ function Decision({ coreApi, r }) {
 
 function RequestForm({ coreApi, onSent }) {
   const { api } = coreApi;
-  const [draft, setDraft, resetDraft] = usePageStateSafe(coreApi, 'science.requests.draft', EMPTY_DRAFT, validDraft);
+  const [draft, setDraft, resetDraft] = coreApi.usePageState('science.requests.draft', EMPTY_DRAFT, validDraft);
   const [options, setOptions] = useState({ groups: [], pis: [] });
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const GroupPicker = coreApi.ui && coreApi.ui.GroupPicker;
-  const UserPicker = coreApi.ui && coreApi.ui.UserPicker;
+  const { GroupPicker, UserPicker } = coreApi.ui;
   // The PIs, as the server lists them (core's picker does not know who is one).
   const piIds = new Set(options.pis.map((p) => p.id));
 
@@ -78,30 +73,17 @@ function RequestForm({ coreApi, onSent }) {
   return (
     <div style={{ ...ui.wrapper, padding: '12px', marginBottom: '16px', overflow: 'visible', maxWidth: '720px' }}>
       <strong style={{ fontSize: '13px' }}>Request a project</strong>
-      <label style={ui.label}>Title <Tip coreApi={coreApi} tipKey="requests.title" /></label>
+      <label style={ui.label}>Title <coreApi.ui.HelpTip module="science" tab="science" tipKey="requests.title" /></label>
       <input style={{ ...ui.input, width: '100%', boxSizing: 'border-box' }} maxLength={255} value={draft.title} onChange={(e) => set('title', e.target.value)} />
-      <label style={ui.label}>What is it for? (a few lines) <Tip coreApi={coreApi} tipKey="requests.purpose" /></label>
+      <label style={ui.label}>What is it for? (a few lines) <coreApi.ui.HelpTip module="science" tab="science" tipKey="requests.purpose" /></label>
       <textarea style={ui.textarea} rows={4} maxLength={2000} value={draft.description} onChange={(e) => set('description', e.target.value)} />
-      {GroupPicker ? (
-        // Core's picker draws its own "Group" label.
-        <div style={{ marginTop: '8px' }}><GroupPicker value={draft.group_id} onChange={(id) => set('group_id', id)} /></div>
-      ) : (
-        <>
-          <label style={ui.label}>Group (optional) <Tip coreApi={coreApi} tipKey="requests.group" /></label>
-          <select style={ui.input} value={draft.group_id || ''} onChange={(e) => set('group_id', Number(e.target.value) || null)}>
-            <option value="">None</option>
-            {options.groups.map((g) => <option key={g.id} value={g.id}>{g.label}</option>)}
-          </select>
-        </>
-      )}
-      {UserPicker && (
-        // Core's picker draws the label; mayOffer (core 0.1.390) keeps it to PIs.
-        <div style={{ display: 'flex', alignItems: 'flex-start', gap: '6px', marginTop: '8px' }}>
-          <UserPicker mode="single" label="PI (optional)" value={draft.pi_user_id || null} onChange={(id) => set('pi_user_id', id)}
-            includeNoLogin mayOffer={(user) => piIds.has(Number(user.id))} />
-          <Tip coreApi={coreApi} tipKey="requests.pi" />
-        </div>
-      )}
+      {/* Core's pickers draw their own labels; mayOffer keeps the PI picker to PIs. */}
+      <div style={{ marginTop: '8px' }}><GroupPicker value={draft.group_id} onChange={(id) => set('group_id', id)} /></div>
+      <div style={{ display: 'flex', alignItems: 'flex-start', gap: '6px', marginTop: '8px' }}>
+        <UserPicker mode="single" label="PI (optional)" value={draft.pi_user_id || null} onChange={(id) => set('pi_user_id', id)}
+          includeNoLogin mayOffer={(user) => piIds.has(Number(user.id))} />
+        <coreApi.ui.HelpTip module="science" tab="science" tipKey="requests.pi" />
+      </div>
       {error && <div style={ui.error}>{error}</div>}
       <div style={{ marginTop: '12px' }}>
         <button style={ui.button()} disabled={busy || !draft.title.trim() || !draft.description.trim()} onClick={send}>{busy ? 'Sending...' : 'Send request'}</button>
@@ -111,18 +93,22 @@ function RequestForm({ coreApi, onSent }) {
 }
 
 function MyRequests({ coreApi, rows, onCancel, busy, canChange }) {
-  const table = useSortedRowsSafe(coreApi, rows, COLUMNS, { rememberAs: 'science.requests.mine', defaultSort: { column: 'created_at', direction: 'desc' } });
+  const table = coreApi.useSortedRows(rows, COLUMNS, { rememberAs: 'science.requests.mine', defaultSort: { column: 'created_at', direction: 'desc' } });
   return (
     <div style={ui.wrapper}>
       <table style={ui.table}>
-        <thead style={ui.thead}><tr>{sortHeaders(coreApi, table, MINE_HEADERS, ui.th)}<th style={ui.th} /></tr></thead>
+        <thead style={ui.thead}><tr>{MINE_HEADERS.map(([key, label, tipKey]) => (
+                <coreApi.ui.SortHeader key={key} table={table} column={key} label={label} style={ui.th}>
+                  {tipKey ? <coreApi.ui.HelpTip module="science" tab="science" tipKey={tipKey}>{label}</coreApi.ui.HelpTip> : label}
+                </coreApi.ui.SortHeader>
+              ))}<th style={ui.th} /></tr></thead>
         <tbody>
           {table.rows.map((r) => (
             <tr key={r.id}>
               <Title r={r} />
               <td style={ui.td}>{r.group_label || ''}</td>
               <td style={ui.td}>{r.pi_label || ''}</td>
-              <td style={ui.td}>{formatDateTime(coreApi, r.created_at)}</td>
+              <td style={ui.td}>{coreApi.dates.formatDateTime(r.created_at, '')}</td>
               <td style={ui.td}>{status(r)}{r.unseen && <span style={ui.chip('info')}>new</span>}<Decision coreApi={coreApi} r={r} /></td>
               <td style={ui.td}>{canChange && r.status === 'pending' && <button style={ui.button('secondary')} disabled={busy} onClick={() => onCancel(r)}>Cancel request</button>}</td>
             </tr>
@@ -135,12 +121,12 @@ function MyRequests({ coreApi, rows, onCancel, busy, canChange }) {
 
 function ReviewPanel({ coreApi, onDecided, canDecide }) {
   const { api } = coreApi;
-  const [filter, setFilter] = usePageStateSafe(coreApi, 'science.requests.filter', 'pending', FILTERS.map((f) => f[0]));
-  const [notes, setNotes] = usePageStateSafe(coreApi, 'science.requests.notes', {}, validNotes);
+  const [filter, setFilter] = coreApi.usePageState('science.requests.filter', 'pending', FILTERS.map((f) => f[0]));
+  const [notes, setNotes] = coreApi.usePageState('science.requests.notes', {}, validNotes);
   const [rows, setRows] = useState(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const table = useSortedRowsSafe(coreApi, rows || [], COLUMNS, { rememberAs: 'science.requests.review', defaultSort: { column: 'created_at', direction: 'asc' } });
+  const table = coreApi.useSortedRows(rows || [], COLUMNS, { rememberAs: 'science.requests.review', defaultSort: { column: 'created_at', direction: 'asc' } });
 
   const load = useCallback(() => {
     api.get('/science/approvals', { params: { status: filter } })
@@ -180,7 +166,11 @@ function ReviewPanel({ coreApi, onDecided, canDecide }) {
       ) : (
         <div style={ui.wrapper}>
           <table style={ui.table}>
-            <thead style={ui.thead}><tr>{sortHeaders(coreApi, table, REVIEW_HEADERS, ui.th)}<th style={ui.th}>Decision</th></tr></thead>
+            <thead style={ui.thead}><tr>{REVIEW_HEADERS.map(([key, label, tipKey]) => (
+                <coreApi.ui.SortHeader key={key} table={table} column={key} label={label} style={ui.th}>
+                  {tipKey ? <coreApi.ui.HelpTip module="science" tab="science" tipKey={tipKey}>{label}</coreApi.ui.HelpTip> : label}
+                </coreApi.ui.SortHeader>
+              ))}<th style={ui.th}>Decision</th></tr></thead>
             <tbody>
               {table.rows.map((r) => (
                 <tr key={r.id}>
@@ -188,7 +178,7 @@ function ReviewPanel({ coreApi, onDecided, canDecide }) {
                   <Title r={r} />
                   <td style={ui.td}>{r.group_label || ''}</td>
                   <td style={ui.td}>{r.pi_label || ''}</td>
-                  <td style={ui.td}>{formatDateTime(coreApi, r.created_at)}</td>
+                  <td style={ui.td}>{coreApi.dates.formatDateTime(r.created_at, '')}</td>
                   <td style={ui.td}>{status(r)}</td>
                   <td style={ui.td}>
                     {r.status === 'pending' && canDecide ? (

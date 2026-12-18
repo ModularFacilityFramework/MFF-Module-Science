@@ -5,11 +5,7 @@
 // Rules are the server's (backend/services/samples.js); can_change comes from it.
 // Search, project filter, sort and an unsaved form are kept per user.
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { formatDateTime } from '../lib/dates';
 import { ui, errorText } from '../lib/ui';
-import { Tip } from '../lib/help';
-import { usePageStateSafe } from '../lib/usePageStateSafe';
-import { useSortedRowsSafe, sortHeaders } from '../lib/sorting';
 import { usePageAccess, PAGES } from '../lib/access';
 
 const names = (list) => list.map((p) => p.label).join(', ');
@@ -42,22 +38,17 @@ const validDraft = (d) => d === null || (d && typeof d === 'object' && typeof d.
 
 // The people of one kind on a declaration, in core's boxes of names (core 0.1.389).
 function PeopleChoice({ coreApi, label, boxTitle, tipKey, options, chosen, onChange }) {
-  const PeopleBoxes = coreApi.ui && coreApi.ui.PeopleBoxes;
   const byId = new Map(options.map((o) => [o.id, o.label]));
   return (
     <div>
-      <label style={ui.label}>{label} <Tip coreApi={coreApi} tipKey={tipKey} /></label>
-      {PeopleBoxes ? (
-        <PeopleBoxes
-          boxes={[{ key: 'chosen', title: boxTitle, main: true, empty: 'Nobody chosen.' }]}
-          value={{ chosen: chosen.map((id) => ({ type: 'user', id, label: byId.get(id) || `User #${id}` })) }}
-          onChange={(value) => onChange(value.chosen.map((p) => Number(p.id)))}
-          choices={options.map((o) => ({ type: 'user', id: o.id, name: o.label }))}
-          outTitle="Not chosen"
-        />
-      ) : (
-        <div style={ui.hint}>Choosing people needs MFF core 0.1.389 or newer.</div>
-      )}
+      <label style={ui.label}>{label} <coreApi.ui.HelpTip module="science" tab="science" tipKey={tipKey} /></label>
+      <coreApi.ui.PeopleBoxes
+        boxes={[{ key: 'chosen', title: boxTitle, main: true, empty: 'Nobody chosen.' }]}
+        value={{ chosen: chosen.map((id) => ({ type: 'user', id, label: byId.get(id) || `User #${id}` })) }}
+        onChange={(value) => onChange(value.chosen.map((p) => Number(p.id)))}
+        choices={options.map((o) => ({ type: 'user', id: o.id, name: o.label }))}
+        outTitle="Not chosen"
+      />
     </div>
   );
 }
@@ -66,7 +57,7 @@ function SampleForm({ coreApi, draft, setDraft, choices, fixedProject, onSave, o
   const set = (key, value) => setDraft({ ...draft, [key]: value });
   const text = (key, label, tipKey, max, required = false) => (
     <>
-      <label style={ui.label}>{label}{required ? ' *' : ''} <Tip coreApi={coreApi} tipKey={tipKey} /></label>
+      <label style={ui.label}>{label}{required ? ' *' : ''} <coreApi.ui.HelpTip module="science" tab="science" tipKey={tipKey} /></label>
       <input style={{ ...ui.input, width: '100%', boxSizing: 'border-box' }} maxLength={max} value={draft[key]} onChange={(e) => set(key, e.target.value)} />
     </>
   );
@@ -79,7 +70,7 @@ function SampleForm({ coreApi, draft, setDraft, choices, fixedProject, onSave, o
       <strong style={ui.text}>{draft.id ? 'Edit sample declaration' : 'New sample declaration'}</strong>
       {!fixedProject && (
         <>
-          <label style={ui.label}>Project * <Tip coreApi={coreApi} tipKey="samples.project" /></label>
+          <label style={ui.label}>Project * <coreApi.ui.HelpTip module="science" tab="science" tipKey="samples.project" /></label>
           <select style={{ ...ui.input, minWidth: '300px' }} value={draft.project_id} onChange={(e) => set('project_id', e.target.value)}>
             <option value="">Choose...</option>
             {projects.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
@@ -111,9 +102,9 @@ function withKept(options, kept) {
 function SamplesPanel({ coreApi, projectId = null, canWrite = true }) {
   const { api } = coreApi;
   const scopeKey = projectId ? `science.project.samples` : 'science.samples';
-  const [search, setSearch] = usePageStateSafe(coreApi, `${scopeKey}.search`, '', (v) => typeof v === 'string');
-  const [projectFilter, setProjectFilter] = usePageStateSafe(coreApi, 'science.samples.project', '', (v) => typeof v === 'string');
-  const [draft, setDraft, resetDraft] = usePageStateSafe(coreApi, projectId ? `science.project:${projectId}.sampleDraft` : 'science.samples.draft', null, validDraft);
+  const [search, setSearch] = coreApi.usePageState(`${scopeKey}.search`, '', (v) => typeof v === 'string');
+  const [projectFilter, setProjectFilter] = coreApi.usePageState('science.samples.project', '', (v) => typeof v === 'string');
+  const [draft, setDraft, resetDraft] = coreApi.usePageState(projectId ? `science.project:${projectId}.sampleDraft` : 'science.samples.draft', null, validDraft);
   const [rows, setRows] = useState(null);
   const [choices, setChoices] = useState(null);
   const [error, setError] = useState('');
@@ -150,7 +141,7 @@ function SamplesPanel({ coreApi, projectId = null, canWrite = true }) {
         .join(' ').toLowerCase().includes(needle);
     });
   }, [rows, search, activeFilter]);
-  const table = useSortedRowsSafe(coreApi, filtered, COLUMNS, { rememberAs: projectId ? 'science.project.samples.table' : 'science.samples.table', defaultSort: { column: 'updated_at', direction: 'desc' } });
+  const table = coreApi.useSortedRows(filtered, COLUMNS, { rememberAs: projectId ? 'science.project.samples.table' : 'science.samples.table', defaultSort: { column: 'updated_at', direction: 'desc' } });
 
   const writable = choices ? choices.projects : [];
   const canAdd = canWritePage && (projectId ? canWrite && writable.some((p) => p.id === Number(projectId)) : writable.length > 0);
@@ -220,7 +211,11 @@ function SamplesPanel({ coreApi, projectId = null, canWrite = true }) {
       ) : (
         <div style={ui.wrapper}>
           <table style={ui.table}>
-            <thead style={ui.thead}><tr>{sortHeaders(coreApi, table, headersFor(!projectId), ui.th)}<th style={ui.th} /></tr></thead>
+            <thead style={ui.thead}><tr>{headersFor(!projectId).map(([key, label, tipKey]) => (
+                <coreApi.ui.SortHeader key={key} table={table} column={key} label={label} style={ui.th}>
+                  {tipKey ? <coreApi.ui.HelpTip module="science" tab="science" tipKey={tipKey}>{label}</coreApi.ui.HelpTip> : label}
+                </coreApi.ui.SortHeader>
+              ))}<th style={ui.th} /></tr></thead>
             <tbody>
               {table.rows.map((s) => (
                 <tr key={s.id}>
@@ -231,7 +226,7 @@ function SamplesPanel({ coreApi, projectId = null, canWrite = true }) {
                   <td style={ui.td}>{names(s.pis)}</td>
                   <td style={ui.td}>{names(s.users)}</td>
                   {!projectId && <td style={ui.td}>{projectText(s.project)}</td>}
-                  <td style={{ ...ui.td, whiteSpace: 'nowrap' }}>{formatDateTime(coreApi, s.updated_at)}</td>
+                  <td style={{ ...ui.td, whiteSpace: 'nowrap' }}>{coreApi.dates.formatDateTime(s.updated_at, '')}</td>
                   <td style={{ ...ui.td, whiteSpace: 'nowrap' }}>
                     {canWritePage && s.can_change && draft === null && <button style={ui.button('secondary')} onClick={() => edit(s)}>Edit</button>}
                     {canWritePage && s.can_change && <button style={{ ...ui.button('danger'), marginLeft: '6px' }} onClick={() => remove(s)}>Delete</button>}

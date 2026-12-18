@@ -5,7 +5,6 @@
 // backend enforces it, the screen is read-only for everyone else.
 import React, { useEffect, useState } from 'react';
 import { ui, ACCESS_COLORS, ACCESS_LABELS, errorText } from '../lib/ui';
-import { Tip } from '../lib/help';
 import { projectsChanged } from '../lib/projectsChanged';
 import { SHARE_BOXES, shareChoices } from '../lib/shareBoxes';
 
@@ -26,7 +25,6 @@ function SharingPanel({ coreApi, project, reload }) {
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [newOwner, setNewOwner] = useState('');
-  const PeopleBoxes = coreApi.ui && coreApi.ui.PeopleBoxes;
 
   useEffect(() => {
     if (!project.can_manage) return;
@@ -109,12 +107,12 @@ function SharingPanel({ coreApi, project, reload }) {
 
       {!project.can_manage && shared.length === 0 ? (
         <div style={ui.empty}>Not shared with any user or group.</div>
-      ) : PeopleBoxes ? (
+      ) : (
         <>
           {project.can_manage && !project.is_personal && (
-            <div><strong style={{ fontSize: '13px' }}>Share with</strong> <Tip coreApi={coreApi} tipKey="sharing.level" anchor="sharing" /></div>
+            <div><strong style={{ fontSize: '13px' }}>Share with</strong> <coreApi.ui.HelpTip module="science" tab="science" tipKey="sharing.level" anchor="sharing" /></div>
           )}
-          <PeopleBoxes
+          <coreApi.ui.PeopleBoxes
             boxes={SHARE_BOXES}
             value={{ write: inBox('write'), read: inBox('read') }}
             onChange={move}
@@ -123,13 +121,11 @@ function SharingPanel({ coreApi, project, reload }) {
             readOnly={!project.can_manage}
           />
         </>
-      ) : (
-        <div style={ui.hint}>Showing and changing shares needs MFF core 0.1.389 or newer.</div>
       )}
 
       {project.can_manage && !project.is_personal && (
         <div style={{ marginTop: '16px' }}>
-          <strong style={{ fontSize: '13px' }}>Hand the project over</strong> <Tip coreApi={coreApi} tipKey="sharing.hand_over" anchor="sharing" />
+          <strong style={{ fontSize: '13px' }}>Hand the project over</strong> <coreApi.ui.HelpTip module="science" tab="science" tipKey="sharing.hand_over" anchor="sharing" />
           <div style={{ ...ui.toolbar, marginTop: '8px' }}>
             <select style={{ ...ui.input, minWidth: '240px' }} value={newOwner} onChange={(e) => setNewOwner(e.target.value)}>
               <option value="">New owner...</option>

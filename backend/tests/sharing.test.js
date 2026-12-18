@@ -1,6 +1,7 @@
 // Shares at creation, the project history's text, and the ALL place's refusals.
 const test = require('node:test');
 const assert = require('node:assert/strict');
+require('./helpers/coreStub');
 const { parseShare, parseShares, shareLabel, MAX_SHARES } = require('../services/shares');
 const { describeEntry, logChange, ACTIONS } = require('../services/projectLog');
 const { refuseIfPersonal, BLOCKED } = require('../services/personal');

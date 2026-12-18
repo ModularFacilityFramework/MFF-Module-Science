@@ -2,12 +2,8 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import ProjectPage from './ProjectPage';
 import ShareChooser, { validShares } from './ShareChooser';
-import { formatDateTime } from '../lib/dates';
 import { ui, ACCESS_COLORS, ACCESS_LABELS, errorText } from '../lib/ui';
-import { Tip } from '../lib/help';
-import { usePageStateSafe } from '../lib/usePageStateSafe';
 import { projectsChanged } from '../lib/projectsChanged';
-import { useSortedRowsSafe, sortHeaders } from '../lib/sorting';
 import { usePageAccess, PAGES } from '../lib/access';
 
 const SCOPES = [
@@ -32,10 +28,10 @@ function ProjectList({ coreApi, onOpen, canCreate, refresh }) {
   const { api, useAuth } = coreApi;
   const { userData } = useAuth();
   const myId = userData && userData.user ? userData.user.id : null;
-  const [scope, setScope] = usePageStateSafe(coreApi, 'science.projects.scope', 'all', SCOPES.map((s) => s[0]));
-  const [search, setSearch] = usePageStateSafe(coreApi, 'science.projects.search', '', (v) => typeof v === 'string');
-  const [archived, setArchived] = usePageStateSafe(coreApi, 'science.projects.archived', false, (v) => typeof v === 'boolean');
-  const [draft, setDraft, resetDraft] = usePageStateSafe(coreApi, 'science.projects.draft', null, validDraft);
+  const [scope, setScope] = coreApi.usePageState('science.projects.scope', 'all', SCOPES.map((s) => s[0]));
+  const [search, setSearch] = coreApi.usePageState('science.projects.search', '', (v) => typeof v === 'string');
+  const [archived, setArchived] = coreApi.usePageState('science.projects.archived', false, (v) => typeof v === 'boolean');
+  const [draft, setDraft, resetDraft] = coreApi.usePageState('science.projects.draft', null, validDraft);
   const [projects, setProjects] = useState(null);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
@@ -52,7 +48,7 @@ function ProjectList({ coreApi, onOpen, canCreate, refresh }) {
     const needle = search.trim().toLowerCase();
     return (projects || []).filter((p) => !needle || `${p.is_personal ? '' : p.number} ${p.title} ${p.owner_label}`.toLowerCase().includes(needle));
   }, [projects, search]);
-  const table = useSortedRowsSafe(coreApi, filtered, COLUMNS, { rememberAs: 'science.projects.table', defaultSort: { column: 'updated_at', direction: 'desc' } });
+  const table = coreApi.useSortedRows(filtered, COLUMNS, { rememberAs: 'science.projects.table', defaultSort: { column: 'updated_at', direction: 'desc' } });
 
   function create() {
     setSaving(true);
@@ -71,7 +67,7 @@ function ProjectList({ coreApi, onOpen, canCreate, refresh }) {
           {SCOPES.map(([k, label]) => <option key={k} value={k}>{label}</option>)}
         </select>
         <input style={{ ...ui.input, minWidth: '220px' }} placeholder="Search number, title or owner" value={search} onChange={(e) => setSearch(e.target.value)} />
-        <label style={ui.meta}><input type="checkbox" checked={archived} onChange={(e) => setArchived(e.target.checked)} /> Show archived <Tip coreApi={coreApi} tipKey="projects.show_archived" /></label>
+        <label style={ui.meta}><input type="checkbox" checked={archived} onChange={(e) => setArchived(e.target.checked)} /> Show archived <coreApi.ui.HelpTip module="science" tab="science" tipKey="projects.show_archived" /></label>
         <span style={{ flex: 1 }} />
         {canCreate && draft === null && <button style={ui.button()} onClick={() => setDraft({ title: '', description: '', shares: [] })}>+ New project</button>}
       </div>
@@ -79,9 +75,9 @@ function ProjectList({ coreApi, onOpen, canCreate, refresh }) {
       {canCreate && draft !== null && (
         <div style={{ ...ui.wrapper, padding: '12px', marginBottom: '16px', overflow: 'visible' }}>
           <strong style={{ fontSize: '13px' }}>New project</strong>
-          <label style={ui.label}>Title <Tip coreApi={coreApi} tipKey="projects.title" /></label>
+          <label style={ui.label}>Title <coreApi.ui.HelpTip module="science" tab="science" tipKey="projects.title" /></label>
           <input style={{ ...ui.input, width: '100%', boxSizing: 'border-box' }} value={draft.title} maxLength={255} onChange={(e) => setDraft({ ...draft, title: e.target.value })} />
-          <label style={ui.label}>Description (optional) <Tip coreApi={coreApi} tipKey="projects.description" /></label>
+          <label style={ui.label}>Description (optional) <coreApi.ui.HelpTip module="science" tab="science" tipKey="projects.description" /></label>
           <textarea style={ui.textarea} rows={3} value={draft.description} onChange={(e) => setDraft({ ...draft, description: e.target.value })} />
           <ShareChooser coreApi={coreApi} ownerId={myId} shares={draft.shares || []} onChange={(shares) => setDraft({ ...draft, shares })} />
           <div style={{ marginTop: '10px' }}>
@@ -100,7 +96,11 @@ function ProjectList({ coreApi, onOpen, canCreate, refresh }) {
         <div style={ui.wrapper}>
           <table style={ui.table}>
             <thead style={ui.thead}>
-              <tr>{sortHeaders(coreApi, table, HEADERS, ui.th)}</tr>
+              <tr>{HEADERS.map(([key, label, tipKey]) => (
+                <coreApi.ui.SortHeader key={key} table={table} column={key} label={label} style={ui.th}>
+                  {tipKey ? <coreApi.ui.HelpTip module="science" tab="science" tipKey={tipKey}>{label}</coreApi.ui.HelpTip> : label}
+                </coreApi.ui.SortHeader>
+              ))}</tr>
             </thead>
             <tbody>
               {table.rows.map((p) => (
@@ -109,7 +109,7 @@ function ProjectList({ coreApi, onOpen, canCreate, refresh }) {
                   <td style={ui.td}><button style={ui.linkButton} onClick={() => onOpen(p.id)}>{p.title}</button>{p.archived && <span style={ui.chip('muted')}>archived</span>}</td>
                   <td style={ui.td}>{p.owner_label}</td>
                   <td style={ui.td}>{p.item_count}</td>
-                  <td style={ui.td}>{formatDateTime(coreApi, p.updated_at)}</td>
+                  <td style={ui.td}>{coreApi.dates.formatDateTime(p.updated_at, '')}</td>
                   <td style={ui.td}><span style={ui.chip(ACCESS_COLORS[p.access])}>{ACCESS_LABELS[p.access]}</span></td>
                 </tr>
               ))}
@@ -126,7 +126,7 @@ function ProjectsTab({ coreApi, info, refresh }) {
   const canWritePage = usePageAccess(coreApi).canWrite(PAGES.projects);
   // The open project survives leaving the tab and a reload. If it was deleted or
   // the user lost access, ProjectPage reports it missing and we fall back to the list.
-  const [selected, setSelected] = usePageStateSafe(coreApi, 'science.projects.selected', null, (v) => v === null || Number.isInteger(v));
+  const [selected, setSelected] = coreApi.usePageState('science.projects.selected', null, (v) => v === null || Number.isInteger(v));
   if (selected !== null) {
     return <ProjectPage key={selected} coreApi={coreApi} projectId={selected} onBack={() => setSelected(null)} />;
   }

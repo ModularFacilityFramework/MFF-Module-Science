@@ -2,7 +2,6 @@
 // what goes and what stays, and asks for the project number to be typed.
 import React, { useState } from 'react';
 import { ui, errorText } from '../lib/ui';
-import { Help, Tip } from '../lib/help';
 
 function DeletePanel({ coreApi, project, onDeleted }) {
   const { api } = coreApi;
@@ -51,8 +50,8 @@ function DeletePanel({ coreApi, project, onDeleted }) {
           </p>
           {/* HelpIcon is a button: kept outside the label (core's rule); HelpTip may sit inside. */}
           <div style={{ display: 'flex', alignItems: 'baseline', gap: '6px' }}>
-            <label style={ui.label}>Type the project number ({preview.number}) to confirm <Tip coreApi={coreApi} tipKey="delete.confirm_number" anchor="delete" /></label>
-            <Help coreApi={coreApi} anchor="delete" label="Deleting a project" />
+            <label style={ui.label}>Type the project number ({preview.number}) to confirm <coreApi.ui.HelpTip module="science" tab="science" tipKey="delete.confirm_number" anchor="delete" /></label>
+            <coreApi.ui.HelpIcon module="science" page="science" anchor="delete" label="Deleting a project" />
           </div>
           <input style={ui.input} value={typed} onChange={(e) => setTyped(e.target.value)} placeholder={preview.number} />
           <div style={{ marginTop: '10px' }}>

@@ -5,14 +5,10 @@ import { Link } from 'react-router-dom';
 import SharingPanel from './SharingPanel';
 import HistoryPanel from './HistoryPanel';
 import DeletePanel from './DeletePanel';
-import { formatDateTime } from '../lib/dates';
 import ProjectMaterialsPanel from './ProjectMaterialsPanel';
 import SamplesPanel from './SamplesPanel';
 import { ui, ACCESS_COLORS, ACCESS_LABELS, errorText } from '../lib/ui';
-import { Help, Tip } from '../lib/help';
-import { usePageStateSafe } from '../lib/usePageStateSafe';
 import { projectsChanged } from '../lib/projectsChanged';
-import { useSortedRowsSafe, sortHeaders } from '../lib/sorting';
 import { usePageAccess, PAGES } from '../lib/access';
 
 const SUBTABS = [
@@ -45,7 +41,7 @@ function ItemRow({ coreApi, item }) {
       </td>
       <td style={ui.td}>{item.status || ''}</td>
       <td style={ui.td}>{item.created_by_label}</td>
-      <td style={ui.td}>{formatDateTime(coreApi, item.updated_at)}</td>
+      <td style={ui.td}>{coreApi.dates.formatDateTime(item.updated_at, '')}</td>
     </tr>
   );
 }
@@ -61,7 +57,7 @@ const ITEM_COLUMNS = {
 };
 
 function ItemsPanel({ coreApi, project }) {
-  const table = useSortedRowsSafe(coreApi, project.items, ITEM_COLUMNS, { rememberAs: 'science.project.items', defaultSort: { column: 'updated_at', direction: 'desc' } });
+  const table = coreApi.useSortedRows(project.items, ITEM_COLUMNS, { rememberAs: 'science.project.items', defaultSort: { column: 'updated_at', direction: 'desc' } });
   const ownOnly = project.items_own_only && <div style={ui.hint}>In the Project template you see only the items you made.</div>;
   if (!project.items.length) {
     return <div>{ownOnly}<div style={ui.empty}>Nothing has been run or recorded in this project yet. Other modules add their jobs here.</div></div>;
@@ -71,7 +67,11 @@ function ItemsPanel({ coreApi, project }) {
       {ownOnly}
       <div style={ui.wrapper}>
         <table style={ui.table}>
-          <thead style={ui.thead}><tr>{sortHeaders(coreApi, table, ITEM_HEADERS, ui.th)}</tr></thead>
+          <thead style={ui.thead}><tr>{ITEM_HEADERS.map(([key, label, tipKey]) => (
+                <coreApi.ui.SortHeader key={key} table={table} column={key} label={label} style={ui.th}>
+                  {tipKey ? <coreApi.ui.HelpTip module="science" tab="science" tipKey={tipKey}>{label}</coreApi.ui.HelpTip> : label}
+                </coreApi.ui.SortHeader>
+              ))}</tr></thead>
           <tbody>{table.rows.map((i) => <ItemRow key={i.id} coreApi={coreApi} item={i} />)}</tbody>
         </table>
       </div>
@@ -81,7 +81,7 @@ function ItemsPanel({ coreApi, project }) {
 
 function OverviewPanel({ coreApi, project, reload, onDeleted }) {
   const { api } = coreApi;
-  const [draft, setDraft, resetDraft] = usePageStateSafe(coreApi, `science.project:${project.id}.editDraft`, null,
+  const [draft, setDraft, resetDraft] = coreApi.usePageState(`science.project:${project.id}.editDraft`, null,
     (d) => d === null || (d && typeof d.title === 'string' && typeof d.description === 'string'));
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
@@ -140,9 +140,9 @@ function OverviewPanel({ coreApi, project, reload, onDeleted }) {
             ...(project.is_personal ? [] : [['Number', project.number]]),
             ['Owner', project.owner.label],
             ['Folder', project.folder_path || 'Not set (the administrator has not configured a data folder)'],
-            ['Created', formatDateTime(coreApi, project.created_at)]
+            ['Created', coreApi.dates.formatDateTime(project.created_at, '')]
           ].map(([k, v]) => (
-            <tr key={k}><td style={{ ...ui.td, color: 'var(--ink-muted)', width: '120px' }}>{k === 'Folder' ? <Tip coreApi={coreApi} tipKey="project.folder">{k}</Tip> : k === 'Number' ? <Tip coreApi={coreApi} tipKey="project_number">{k}</Tip> : k}</td><td style={ui.td}>{v}</td></tr>
+            <tr key={k}><td style={{ ...ui.td, color: 'var(--ink-muted)', width: '120px' }}>{k === 'Folder' ? <coreApi.ui.HelpTip module="science" tab="science" tipKey="project.folder">{k}</coreApi.ui.HelpTip> : k === 'Number' ? <coreApi.ui.HelpTip module="science" tab="science" tipKey="project_number">{k}</coreApi.ui.HelpTip> : k}</td><td style={ui.td}>{v}</td></tr>
           ))}
         </tbody>
       </table>
@@ -155,7 +155,7 @@ function ProjectPage({ coreApi, projectId, onBack }) {
   const { api } = coreApi;
   const [project, setProject] = useState(null);
   const [error, setError] = useState('');
-  const [tab, setTab] = usePageStateSafe(coreApi, 'science.project.tab', 'overview', SUBTABS.map((t) => t[0]));
+  const [tab, setTab] = coreApi.usePageState('science.project.tab', 'overview', SUBTABS.map((t) => t[0]));
   const pageWrite = usePageAccess(coreApi).canWrite(PAGES.projects);
 
   // The parent passes a fresh onBack every render; keep it in a ref so it never retriggers the load.
@@ -195,7 +195,7 @@ function ProjectPage({ coreApi, projectId, onBack }) {
       </div>
       <div style={{ ...ui.tabBar, marginBottom: '10px' }}>
         {tabs.map(([key, label]) => <div key={key} style={ui.tab(shown === key)} onClick={() => setTab(key)}>{label}</div>)}
-        <div style={{ marginLeft: 'auto', alignSelf: 'center', padding: '0 8px' }}><Help coreApi={coreApi} anchor={HELP_ANCHOR[shown]} label={(tabs.find(([key]) => key === shown) || [])[1]} /></div>
+        <div style={{ marginLeft: 'auto', alignSelf: 'center', padding: '0 8px' }}><coreApi.ui.HelpIcon module="science" page="science" anchor={HELP_ANCHOR[shown]} label={(tabs.find(([key]) => key === shown) || [])[1]} /></div>
       </div>
       {shown === 'overview' && <OverviewPanel coreApi={coreApi} project={shownProject} reload={load} onDeleted={deleted} />}
       {shown === 'items' && <ItemsPanel coreApi={coreApi} project={shownProject} />}

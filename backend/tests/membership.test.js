@@ -1,5 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
+require('./helpers/coreStub');
 const { isWorkProject, mayCreate, createsDirectly, projectStatus, DIRECT_POSITIONS, hasWorkProject, strandedBy, peopleBehind } = require('../services/membership');
 const { coreMayCreate, askCoreMayCreate } = require('../services/coreExtras');
 const { countItems } = require('../services/projects');

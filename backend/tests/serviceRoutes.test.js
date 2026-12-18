@@ -3,6 +3,7 @@
 // service-token doc says; the database part is a stub connection.
 const test = require('node:test');
 const assert = require('node:assert/strict');
+require('./helpers/coreStub');
 const express = require('express');
 const http = require('node:http');
 const buildRouter = require('../routes/serviceRoutes');

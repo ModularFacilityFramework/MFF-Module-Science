@@ -2,6 +2,7 @@
 // route and the real SQL are checked against a database outside the unit tests.
 const test = require('node:test');
 const assert = require('node:assert/strict');
+require('./helpers/coreStub');
 const { parseImport, importProject } = require('../services/imports');
 
 const status = (n) => (err) => err.status === n;

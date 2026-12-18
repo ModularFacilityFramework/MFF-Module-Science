@@ -13,6 +13,7 @@ const buildSampleRouter = require('./routes/sampleRoutes');
 const { createServerProjectsProvider } = require('./services/projectsProvider');
 const { ensureTemplateQuietly } = require('./services/template');
 const { registerDailyReport } = require('./dailyReport');
+const { setCore } = require('./services/access');
 
 async function createTemplateAtStartup(coreApi) {
   let conn;
@@ -27,6 +28,7 @@ async function createTemplateAtStartup(coreApi) {
 }
 
 module.exports = function register(coreApi) {
+  setCore(coreApi);
   // Own database, credentials from coreApi.getModuleConfig(); shadows core's pool for every route below.
   const moduleApi = { ...coreApi, pool: createPool(coreApi) };
   const router = express.Router();

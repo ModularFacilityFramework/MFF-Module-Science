@@ -6,12 +6,11 @@ export const PAGES = { projects: 'projects', materials: 'materials', samples: 's
 
 // { has(key), canWrite(key) }. While core is still loading, everything is
 // allowed so that saved tabs are not reset; the server checks every call anyway.
-// A core without canWrite (before v0.1.328) has no read-only pages.
 export function usePageAccess(coreApi) {
   const access = coreApi.useModuleAccess('science');
   const ready = !!access && !access.loading;
   const pages = ready && Array.isArray(access.pages) ? access.pages : null;
   const has = (key) => !ready || pages === null || pages.includes(key);
-  const canWrite = (key) => has(key) && (!ready || typeof access.canWrite !== 'function' || access.canWrite(key) !== false);
+  const canWrite = (key) => has(key) && (!ready || access.canWrite(key) !== false);
   return { has, canWrite };
 }

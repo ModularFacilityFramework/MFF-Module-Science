@@ -1,6 +1,7 @@
 // Run with: nvm exec 20 npm test
 const test = require('node:test');
 const assert = require('node:assert/strict');
+require('./helpers/coreStub');
 const a = require('../services/access');
 const { cleanLink, cleanString, HttpError } = require('../services/http');
 const { slug } = require('../services/projects');

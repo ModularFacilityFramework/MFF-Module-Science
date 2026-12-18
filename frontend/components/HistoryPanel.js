@@ -2,9 +2,6 @@
 // rename, archive). Owner, administrators and developers only.
 import React, { useEffect, useMemo, useState } from 'react';
 import { ui, errorText } from '../lib/ui';
-import { usePageStateSafe } from '../lib/usePageStateSafe';
-import { useSortedRowsSafe, sortHeaders } from '../lib/sorting';
-import { formatDateTime } from '../lib/dates';
 
 const HEADERS = [['created_at', 'When'], ['actor_label', 'Who'], ['text', 'What']];
 const COLUMNS = {
@@ -17,7 +14,7 @@ function HistoryPanel({ coreApi, project }) {
   const { api } = coreApi;
   const [rows, setRows] = useState(null);
   const [error, setError] = useState('');
-  const [search, setSearch] = usePageStateSafe(coreApi, 'science.project.historySearch', '', (v) => typeof v === 'string');
+  const [search, setSearch] = coreApi.usePageState('science.project.historySearch', '', (v) => typeof v === 'string');
 
   useEffect(() => {
     api.get(`/science/projects/${project.id}/log`)
@@ -29,7 +26,7 @@ function HistoryPanel({ coreApi, project }) {
     const needle = search.trim().toLowerCase();
     return (rows || []).filter((r) => !needle || `${r.actor_label} ${r.text}`.toLowerCase().includes(needle));
   }, [rows, search]);
-  const table = useSortedRowsSafe(coreApi, filtered, COLUMNS, { rememberAs: 'science.project.history', defaultSort: { column: 'created_at', direction: 'desc' } });
+  const table = coreApi.useSortedRows(filtered, COLUMNS, { rememberAs: 'science.project.history', defaultSort: { column: 'created_at', direction: 'desc' } });
 
   return (
     <div>
@@ -45,11 +42,15 @@ function HistoryPanel({ coreApi, project }) {
       ) : (
         <div style={ui.wrapper}>
           <table style={ui.table}>
-            <thead style={ui.thead}><tr>{sortHeaders(coreApi, table, HEADERS, ui.th)}</tr></thead>
+            <thead style={ui.thead}><tr>{HEADERS.map(([key, label, tipKey]) => (
+                <coreApi.ui.SortHeader key={key} table={table} column={key} label={label} style={ui.th}>
+                  {tipKey ? <coreApi.ui.HelpTip module="science" tab="science" tipKey={tipKey}>{label}</coreApi.ui.HelpTip> : label}
+                </coreApi.ui.SortHeader>
+              ))}</tr></thead>
             <tbody>
               {table.rows.map((r) => (
                 <tr key={r.id}>
-                  <td style={{ ...ui.td, whiteSpace: 'nowrap' }}>{formatDateTime(coreApi, r.created_at)}</td>
+                  <td style={{ ...ui.td, whiteSpace: 'nowrap' }}>{coreApi.dates.formatDateTime(r.created_at, '')}</td>
                   <td style={ui.td}>{r.actor_label}</td>
                   <td style={ui.td}>{r.text}</td>
                 </tr>

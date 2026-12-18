@@ -8,13 +8,13 @@
 //   admin  - administrators and developers: the same as owner, on every project.
 // Grants add up: the highest one wins.
 
-const STAFF_ROLES = ['administrator', 'developer'];
 const RANK = { none: 0, read: 1, write: 2, owner: 3, admin: 4 };
 
-function isStaff(user) {
-  const roles = user && Array.isArray(user.roles) ? user.roles : [];
-  return roles.some((r) => STAFF_ROLES.includes(String(r).toLowerCase()));
-}
+// "Staff" here is administrator and developer: core's isAdministrator (core 0.1.394 on),
+// set once when the module registers.
+let core = null;
+const setCore = (coreApi) => { core = coreApi; };
+const isStaff = (user) => core.isAdministrator(user);
 
 // Highest level the members list gives this user, directly or through their group.
 function memberLevel(members, user) {
@@ -64,7 +64,7 @@ function materialLinkableTo(material, project) {
 }
 
 module.exports = {
-  STAFF_ROLES,
+  setCore,
   RANK,
   isStaff,
   higher,

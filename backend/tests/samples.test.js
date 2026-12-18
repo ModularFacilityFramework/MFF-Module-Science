@@ -1,6 +1,7 @@
 // Sample declarations: who may see and change them, input checks, people choices.
 const test = require('node:test');
 const assert = require('node:assert/strict');
+require('./helpers/coreStub');
 const { peopleChoices, parseSample, canSeeSample, canChangeSample, MAX_PEOPLE } = require('../services/samples');
 const { describeEntry } = require('../services/projectLog');
 
