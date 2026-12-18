@@ -108,7 +108,6 @@ function withKept(options, kept) {
 function SamplesPanel({ coreApi, projectId = null, canWrite = true }) {
   const { api } = coreApi;
   const scopeKey = projectId ? `science.project.samples` : 'science.samples';
-  const [search, setSearch] = coreApi.usePageState(`${scopeKey}.search`, '', (v) => typeof v === 'string');
   const [projectFilter, setProjectFilter] = coreApi.usePageState('science.samples.project', '', (v) => typeof v === 'string');
   const [draft, setDraft, resetDraft] = coreApi.usePageState(projectId ? `science.project:${projectId}.sampleDraft` : 'science.samples.draft', null, validDraft);
   const [rows, setRows] = useState(null);
@@ -138,16 +137,15 @@ function SamplesPanel({ coreApi, projectId = null, canWrite = true }) {
   }, [rows]);
   const activeFilter = !projectId && projectOptions.some(([k]) => k === projectFilter) ? projectFilter : '';
 
-  const filtered = useMemo(() => {
-    const needle = search.trim().toLowerCase();
-    return (rows || []).filter((s) => {
-      if (activeFilter && (s.project ? String(s.project.id) : 'none') !== activeFilter) return false;
-      if (!needle) return true;
-      return [s.sample_name, s.function, s.source_organism, s.expression_organism, names(s.pis), names(s.users), projectText(s.project)]
-        .join(' ').toLowerCase().includes(needle);
-    });
-  }, [rows, search, activeFilter]);
-  const table = coreApi.useSortedRows(filtered, COLUMNS, { rememberAs: projectId ? 'science.project.samples.table' : 'science.samples.table', defaultSort: { column: 'updated_at', direction: 'desc' } });
+  const inProject = useMemo(
+    () => (rows || []).filter((s) => !activeFilter || (s.project ? String(s.project.id) : 'none') === activeFilter),
+    [rows, activeFilter]
+  );
+  const search = coreApi.useSearchedRows(inProject, {
+    rememberAs: `${scopeKey}.find`,
+    text: (s) => [s.sample_name, s.function, s.source_organism, s.expression_organism, names(s.pis), names(s.users), projectText(s.project)].join(' ')
+  });
+  const table = coreApi.useSortedRows(search.rows, COLUMNS, { rememberAs: projectId ? 'science.project.samples.table' : 'science.samples.table', defaultSort: { column: 'updated_at', direction: 'desc' } });
 
   const writable = choices ? choices.projects : [];
   const canAdd = canWritePage && (projectId ? canWrite && writable.some((p) => p.id === Number(projectId)) : writable.length > 0);
@@ -201,7 +199,7 @@ function SamplesPanel({ coreApi, projectId = null, canWrite = true }) {
       )}
       <div className="mff-toolbar">
         {canAdd && <button className="mff-btn mff-btn-primary" onClick={startNew}>+ New sample declaration</button>}
-        <input className="mff-input" style={{ minWidth: '240px' }} placeholder="Search sample, organism, PI, user" value={search} onChange={(e) => setSearch(e.target.value)} />
+        <coreApi.ui.SearchBox search={search} placeholder="Search sample, organism, PI, user" />
         {!projectId && (
           <select className="mff-input" value={activeFilter} onChange={(e) => setProjectFilter(e.target.value)}>
             <option value="">All projects</option>

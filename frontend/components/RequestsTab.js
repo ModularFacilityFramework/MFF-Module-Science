@@ -130,13 +130,11 @@ function ReviewPanel({ coreApi, onDecided, canDecide }) {
   const { api } = coreApi;
   const [filter, setFilter] = coreApi.usePageState('science.requests.filter', 'pending', FILTERS.map((f) => f[0]));
   const [notes, setNotes] = coreApi.usePageState('science.requests.notes', {}, validNotes);
-  const [search, setSearch] = coreApi.usePageState('science.requests.search', '', (v) => typeof v === 'string');
   const [rows, setRows] = useState(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const needle = search.trim().toLowerCase();
-  const shown = (rows || []).filter((r) => !needle || `${r.requester_label} ${r.title} ${r.description} ${r.group_label || ''} ${r.pi_label || ''}`.toLowerCase().includes(needle));
-  const table = coreApi.useSortedRows(shown, COLUMNS, { rememberAs: 'science.requests.review', defaultSort: { column: 'created_at', direction: 'asc' } });
+  const search = coreApi.useSearchedRows(rows || [], { rememberAs: 'science.requests.find' });
+  const table = coreApi.useSortedRows(search.rows, COLUMNS, { rememberAs: 'science.requests.review', defaultSort: { column: 'created_at', direction: 'asc' } });
 
   const load = useCallback(() => {
     api.get('/science/approvals', { params: { status: filter } })
@@ -166,14 +164,14 @@ function ReviewPanel({ coreApi, onDecided, canDecide }) {
         <select className="mff-input" value={filter} onChange={(e) => setFilter(e.target.value)}>
           {FILTERS.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
         </select>
-        <input className="mff-input" style={{ minWidth: '220px' }} placeholder="Search person, title, group or PI" value={search} onChange={(e) => setSearch(e.target.value)} />
+        <coreApi.ui.SearchBox search={search} placeholder="Search person, title, group or PI" />
       </div>
       <p className="mff-meta">{canDecide ? 'Approving creates the project, with the person who asked as its owner.' : 'You can see the requests but not decide them.'}</p>
       {error && <div className="mff-error">{error}</div>}
       {rows === null ? (
         <div className="mff-loading">Loading...</div>
-      ) : shown.length === 0 ? (
-        <div className="mff-empty">{rows.length && needle ? 'No request matches.' : filter === 'pending' ? 'No request is waiting.' : 'No requests to show.'}</div>
+      ) : search.rows.length === 0 ? (
+        <div className="mff-empty">{rows.length ? 'No request matches.' : filter === 'pending' ? 'No request is waiting.' : 'No requests to show.'}</div>
       ) : (
         <div className="mff-table-wrap">
           <table className="mff-table">

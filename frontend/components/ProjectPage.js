@@ -57,10 +57,8 @@ const ITEM_COLUMNS = {
 };
 
 function ItemsPanel({ coreApi, project }) {
-  const [search, setSearch] = coreApi.usePageState('science.project.itemsSearch', '', (v) => typeof v === 'string');
-  const needle = search.trim().toLowerCase();
-  const shown = project.items.filter((i) => !needle || `${i.module_id} ${i.item_type} ${i.title} ${i.status || ''} ${i.created_by_label}`.toLowerCase().includes(needle));
-  const table = coreApi.useSortedRows(shown, ITEM_COLUMNS, { rememberAs: 'science.project.items', defaultSort: { column: 'updated_at', direction: 'desc' } });
+  const search = coreApi.useSearchedRows(project.items, { rememberAs: 'science.project.itemsFind' });
+  const table = coreApi.useSortedRows(search.rows, ITEM_COLUMNS, { rememberAs: 'science.project.items', defaultSort: { column: 'updated_at', direction: 'desc' } });
   const ownOnly = project.items_own_only && <div className="mff-hint">In the Project template you see only the items you made.</div>;
   if (!project.items.length) {
     return <div>{ownOnly}<div className="mff-empty">Nothing has been run or recorded in this project yet. Other modules add their jobs here.</div></div>;
@@ -69,10 +67,10 @@ function ItemsPanel({ coreApi, project }) {
     <div>
       {ownOnly}
       <div className="mff-toolbar">
-        <input className="mff-input" style={{ minWidth: '240px' }} placeholder="Search module, type, title or person" value={search} onChange={(e) => setSearch(e.target.value)} />
+        <coreApi.ui.SearchBox search={search} placeholder="Search module, type, title or person" />
       </div>
-      {shown.length === 0 && <div className="mff-empty">No item matches.</div>}
-      {shown.length > 0 && <div className="mff-table-wrap">
+      {search.rows.length === 0 && <div className="mff-empty">No item matches.</div>}
+      {search.rows.length > 0 && <div className="mff-table-wrap">
         <table className="mff-table">
           <thead><tr>{ITEM_HEADERS.map(([key, label, tipKey]) => (
                 <coreApi.ui.SortHeader key={key} table={table} column={key} label={label}>

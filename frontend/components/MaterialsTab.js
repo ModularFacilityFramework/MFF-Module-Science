@@ -2,7 +2,7 @@
 // record has an owner and is private or public. Public: other users can find it
 // and link it into their own projects. Private: only usable in its owner's
 // projects, so others create their own record.
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { chip, errorText } from '../lib/ui';
 import { usePageAccess, PAGES } from '../lib/access';
 import { KIND_LABELS } from './ProjectMaterialsPanel';
@@ -82,7 +82,6 @@ function MaterialsTab({ coreApi }) {
 
   const [kind, setKind] = coreApi.usePageState('science.materials.kind', 'all', ['all', ...KINDS]);
   const [scope, setScope] = coreApi.usePageState('science.materials.scope', 'visible', SCOPES.map((s) => s[0]));
-  const [search, setSearch] = coreApi.usePageState('science.materials.search', '', (v) => typeof v === 'string');
   const [form, setForm, resetForm] = coreApi.usePageState('science.materials.form', null, validForm);
   const [rows, setRows] = useState(null);
   const [error, setError] = useState('');
@@ -97,11 +96,8 @@ function MaterialsTab({ coreApi }) {
   }, [api, kind, scope]);
   useEffect(load, [load]);
 
-  const shown = useMemo(() => {
-    const needle = search.trim().toLowerCase();
-    return (rows || []).filter((m) => !needle || `${m.name} ${m.uniprot_id || ''} ${m.owner_label}`.toLowerCase().includes(needle));
-  }, [rows, search]);
-  const table = coreApi.useSortedRows(shown, COLUMNS, { rememberAs: 'science.materials.table', defaultSort: { column: 'name', direction: 'asc' } });
+  const search = coreApi.useSearchedRows(rows || [], { rememberAs: 'science.materials.find' });
+  const table = coreApi.useSortedRows(search.rows, COLUMNS, { rememberAs: 'science.materials.table', defaultSort: { column: 'name', direction: 'asc' } });
 
   function save() {
     setSaving(true);
@@ -137,7 +133,7 @@ function MaterialsTab({ coreApi }) {
         <select className="mff-input" value={scope} onChange={(e) => setScope(e.target.value)}>
           {SCOPES.map(([k, label]) => <option key={k} value={k}>{label}</option>)}
         </select>
-        <input className="mff-input" style={{ minWidth: '220px' }} placeholder="Search name, UniProt or owner" value={search} onChange={(e) => setSearch(e.target.value)} />
+        <coreApi.ui.SearchBox search={search} placeholder="Search name, UniProt or owner" />
         <span style={{ flex: 1 }} />
         {canWritePage && <button className="mff-btn mff-btn-primary" onClick={() => setForm({ ...EMPTY, kind: kind === 'all' ? 'protein' : kind })}>+ New record</button>}
       </div>
@@ -147,7 +143,7 @@ function MaterialsTab({ coreApi }) {
 
       {rows === null ? (
         <div className="mff-loading">Loading...</div>
-      ) : shown.length === 0 ? (
+      ) : search.rows.length === 0 ? (
         <div className="mff-empty">No records to show.</div>
       ) : (
         <div className="mff-table-wrap">

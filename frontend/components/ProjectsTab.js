@@ -1,5 +1,5 @@
 // The Projects tab: the list of projects the user can reach, and the project page.
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import ProjectPage from './ProjectPage';
 import ShareChooser, { validShares } from './ShareChooser';
 import { chip, ACCESS_COLORS, ACCESS_LABELS, errorText } from '../lib/ui';
@@ -29,7 +29,6 @@ function ProjectList({ coreApi, onOpen, canCreate, refresh }) {
   const { userData } = useAuth();
   const myId = userData && userData.user ? userData.user.id : null;
   const [scope, setScope] = coreApi.usePageState('science.projects.scope', 'all', SCOPES.map((s) => s[0]));
-  const [search, setSearch] = coreApi.usePageState('science.projects.search', '', (v) => typeof v === 'string');
   const [archived, setArchived] = coreApi.usePageState('science.projects.archived', false, (v) => typeof v === 'boolean');
   const [draft, setDraft, resetDraft] = coreApi.usePageState('science.projects.draft', null, validDraft);
   const [projects, setProjects] = useState(null);
@@ -44,11 +43,8 @@ function ProjectList({ coreApi, onOpen, canCreate, refresh }) {
   }, [api, scope, archived]);
   useEffect(load, [load]);
 
-  const filtered = useMemo(() => {
-    const needle = search.trim().toLowerCase();
-    return (projects || []).filter((p) => !needle || `${p.is_personal ? '' : p.number} ${p.title} ${p.owner_label}`.toLowerCase().includes(needle));
-  }, [projects, search]);
-  const table = coreApi.useSortedRows(filtered, COLUMNS, { rememberAs: 'science.projects.table', defaultSort: { column: 'updated_at', direction: 'desc' } });
+  const search = coreApi.useSearchedRows(projects || [], { rememberAs: 'science.projects.find' });
+  const table = coreApi.useSortedRows(search.rows, COLUMNS, { rememberAs: 'science.projects.table', defaultSort: { column: 'updated_at', direction: 'desc' } });
 
   function create() {
     setSaving(true);
@@ -66,7 +62,7 @@ function ProjectList({ coreApi, onOpen, canCreate, refresh }) {
         <select className="mff-input" value={scope} onChange={(e) => setScope(e.target.value)}>
           {SCOPES.map(([k, label]) => <option key={k} value={k}>{label}</option>)}
         </select>
-        <input className="mff-input" style={{ minWidth: '220px' }} placeholder="Search number, title or owner" value={search} onChange={(e) => setSearch(e.target.value)} />
+        <coreApi.ui.SearchBox search={search} placeholder="Search number, title or owner" />
         <label className="mff-meta"><input type="checkbox" checked={archived} onChange={(e) => setArchived(e.target.checked)} /> Show archived <coreApi.ui.HelpTip module="science" tab="science" tipKey="projects.show_archived" /></label>
         <span style={{ flex: 1 }} />
         {canCreate && <button className="mff-btn mff-btn-primary" onClick={() => setDraft({ title: '', description: '', shares: [] })}>+ New project</button>}
@@ -96,7 +92,7 @@ function ProjectList({ coreApi, onOpen, canCreate, refresh }) {
       {error && draft === null && <div className="mff-error">{error}</div>}
       {projects === null ? (
         <div className="mff-loading">Loading...</div>
-      ) : filtered.length === 0 ? (
+      ) : search.rows.length === 0 ? (
         <div className="mff-empty">No projects to show.</div>
       ) : (
         <div className="mff-table-wrap">
