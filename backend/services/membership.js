@@ -10,8 +10,8 @@
 // yet, whatever core's settings say. Everyone else (students, "Other", no job
 // position set) creates once they have a project; with none they ask for one
 // (services/requests.js) and an approver decides.
-// On core 0.1.227 or later core's own rule decides for everyone else: coreRule
-// below, from coreMayCreate() in services/coreExtras.js; null where core has none.
+// Core's own rule decides for everyone else: coreRule below, from
+// coreMayCreate() in services/coreExtras.js; null where the caller did not ask core.
 // One exception: a module importing its old local projects (services/imports.js).
 const { isStaff, resolveAccess, canWrite } = require('./access');
 const { userLabel } = require('./people');

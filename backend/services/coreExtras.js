@@ -16,11 +16,9 @@ async function isApprover(coreApi, user) {
 }
 
 // Core's rule for who may create a project (Science's, plus core's setting
-// "people with a project may create more"): true or false, or null on a core
-// without it. Core asks our provider's canCreate on the way, so call this before
-// taking a database connection, and never from canCreate itself.
+// "people with a project may create more"): true or false. Core asks our
+// provider's canCreate on the way, so call this before taking a database connection, and never from canCreate itself.
 async function coreMayCreate(coreApi, user) {
-  if (!coreApi.projects || typeof coreApi.projects.mayCreate !== 'function') return null;
   try {
     return (await coreApi.projects.mayCreate(user)) === true;
   } catch (err) {
@@ -52,7 +50,6 @@ function decisionNotice(request, projectNumber) {
 
 // Tells the requester what was decided. Never fails the decision itself.
 async function notifyDecision(coreApi, request, projectNumber = null) {
-  if (typeof coreApi.notify !== 'function') return;
   try {
     const sent = await coreApi.notify(request.requester_user_id, decisionNotice(request, projectNumber));
     if (sent && !sent.ok) console.warn(`[science] the requester of request ${request.id} was not notified: ${sent.error}`);

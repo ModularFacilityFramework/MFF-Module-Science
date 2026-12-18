@@ -86,7 +86,7 @@ async function sendOne(coreApi, token, projectId, change) {
 // the last failure is logged. Resolves with the number of calls that did not go
 // through on the first try. wait: how to wait between tries (tests replace it).
 async function sendNotice(coreApi, token, notice, { wait = defaultWait, delays = RETRY_DELAYS_MS } = {}) {
-  if (!notice || !notice.changes.length || !token || typeof coreApi.callModule !== 'function') return 0;
+  if (!notice || !notice.changes.length || !token) return 0;
   const pending = [];
   for (const change of notice.changes) {
     if (!(await sendOne(coreApi, token, notice.project_id, change))) pending.push(change);

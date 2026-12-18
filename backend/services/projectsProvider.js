@@ -49,15 +49,15 @@ function createServerProjectsProvider(coreApi) {
         const { id } = await createProject(conn, coreApi, user, body || {});
         return summary(conn, user, id);
       }),
-    // Core (0.1.227 on) decides who may create and asks this on the way; it refuses only
-    // someone core refuses too (no project yet), and does the whole job on an older core.
+    // Core decides who may create and asks this on the way; it refuses only
+    // someone core refuses too (no project yet).
     canCreate: (user) =>
       withConnection(async (conn) => (await projectStatus(conn, user, await loadPeople(coreApi))).can_create),
 
-    // Core 0.1.271 on: may this person create a project directly, with no project yet,
+    // May this person create a project directly, with no project yet,
     // no request and whatever core's setting says? Science keeps the one list (PI and
     // staff-level positions and roles, membership.js); core asks here instead of its
-    // own rule. Never throws: false when people cannot be read. An older core ignores it.
+    // own rule. Never throws: false when people cannot be read.
     createsDirectly: async (user) => {
       try {
         const people = await loadPeople(coreApi);
@@ -68,7 +68,7 @@ function createServerProjectsProvider(coreApi) {
       }
     },
 
-    // The rest is for core 0.1.227 on: its project tabs, its "no project yet"
+    // The rest is for core's project tabs, its "no project yet"
     // state and its registration approval screen. Each throws an error with a
     // .status when refused.
 

@@ -56,8 +56,7 @@ function serviceRow(p) {
 }
 
 // Is this call one that core vouched for with a service token of `service`?
-// An older core ignores serviceRoutes and would let a signed-in person through
-// without req.service, so both checks are needed.
+// Both checks: core's service-token switch and the service it vouched for.
 function isServiceCall(coreApi, req, service) {
   return coreApi.serviceTokens === true && !!req.service && req.service.name === service;
 }

@@ -40,7 +40,6 @@ async function countDay(conn, from, to) {
 
 // A fault here must not stop the module; a failing build is core's "did not answer".
 function registerDailyReport(coreApi) {
-  if (!coreApi.registerDailyReport) return;
   try {
     coreApi.registerDailyReport(async ({ from, to }) => {
       const conn = await coreApi.pool.getConnection();

@@ -21,9 +21,9 @@ module.exports = function buildRouter(coreApi) {
     try {
       if (!isServiceCall(coreApi, req, SERVICE)) throw new ServiceError(401, 'unauthorized', 'This route takes a Nucleo service token only');
       const { username, app, quick } = parseServiceBody(req.body);
-      // moduleAccess: false (core 0.1.301 on): the account counts if it may sign in, with or
+      // moduleAccess: false: the account counts if it may sign in, with or
       // without a Science grant, because project members need none; what they see is Science's
-      // rule. An older core ignores it and refuses people without a grant (fails closed).
+      // rule.
       const user = await coreApi.findServiceUser(req, { username }, { moduleAccess: false });
       if (!user) {
         console.warn(`[science] service ${req.service.name} (token ${req.service.tokenId}) asked for the projects of "${username}" (${app} ${quick}): no such MFF account that may use Science`);

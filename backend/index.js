@@ -37,14 +37,12 @@ module.exports = function register(coreApi) {
   router.use(buildRequestRouter(moduleApi));
   router.use(buildSampleRouter(moduleApi));
   router.use(buildExternalRouter(moduleApi));
-  // Nucleo's calls with a core service token (manifest serviceRoutes, core 0.1.238 on).
+  // Nucleo's calls with a core service token (manifest serviceRoutes).
   router.use(buildServiceRouter(moduleApi));
   // Core serves projects to every signed-in user from this provider, so a member
-  // without a Science grant can still use the picker. Older cores lack it.
-  if (typeof coreApi.registerProjectsProvider === 'function') {
-    coreApi.registerProjectsProvider(createServerProjectsProvider(moduleApi));
-  }
-  // Science's part of core's daily report (core 0.1.379 on).
+  // without a Science grant can still use the picker.
+  coreApi.registerProjectsProvider(createServerProjectsProvider(moduleApi));
+  // Science's part of core's daily report.
   registerDailyReport(moduleApi);
   // The Project template exists from the start, on a new and an existing install.
   // If this attempt fails, the next project list or template call tries again.
