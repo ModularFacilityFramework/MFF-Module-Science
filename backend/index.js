@@ -13,6 +13,7 @@ const buildSampleRouter = require('./routes/sampleRoutes');
 const { createServerProjectsProvider } = require('./services/projectsProvider');
 const { ensureTemplateQuietly } = require('./services/template');
 const { registerDailyReport } = require('./dailyReport');
+const { migrateMaterialsQuietly } = require('./services/materialMigration');
 const { setCore } = require('./services/access');
 
 async function createTemplateAtStartup(coreApi) {
@@ -46,7 +47,7 @@ module.exports = function register(coreApi) {
   registerDailyReport(moduleApi);
   // The Project template exists from the start, on a new and an existing install.
   // If this attempt fails, the next project list or template call tries again.
-  createTemplateAtStartup(moduleApi);
+  createTemplateAtStartup(moduleApi).then(() => migrateMaterialsQuietly(moduleApi));
   return {
     router,
     moduleId: manifest.id,

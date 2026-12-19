@@ -14,15 +14,13 @@ const DESCRIPTION = [
   'This is the example project: it shows what an MFF project looks like. It also holds the work done before projects existed.',
   '',
   '- Items: every job or record a module adds to a project is listed on the Items tab. An item from a module you cannot use is shown greyed out. In this project, each person sees only the items they made; its owner, administrators and developers see them all.',
-  '- Proteins, complexes & ligands: the research materials of a project. The three here are examples.',
+  '- Ligands: the research materials of a project. The one here is an example. Proteins, DNA and RNA are samples (the Samples tab).',
   '- Sharing: a project has one owner, who can share it with users or groups, to read only or also to write. This one is shared with everyone, to read; its owner can change that.',
   '',
   'For your own work, make a project of your own with "+ New project".'
 ].join('\n');
 
 const EXAMPLE_MATERIALS = [
-  { kind: 'protein', name: 'Example protein: hen egg-white lysozyme', uniprot_id: 'P00698', smiles: null },
-  { kind: 'complex', name: 'Example complex: 70S ribosome', uniprot_id: null, smiles: null },
   { kind: 'ligand', name: 'Example ligand: benzamidine', uniprot_id: null, smiles: 'NC(=N)c1ccccc1' }
 ];
 

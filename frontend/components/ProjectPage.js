@@ -14,7 +14,7 @@ import { usePageAccess, PAGES } from '../lib/access';
 const SUBTABS = [
   ['overview', 'Overview'],
   ['items', 'Items'],
-  ['materials', 'Proteins, complexes & ligands'],
+  ['materials', 'Ligands'],
   ['samples', 'Samples'],
   ['sharing', 'Sharing'],
   ['history', 'History']

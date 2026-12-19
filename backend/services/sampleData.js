@@ -2,7 +2,7 @@
 const { DETAIL_TEXT, DETAIL_FLAGS, totals } = require('./samples');
 const { describeUser } = require('./people');
 
-const DETAIL_COLUMNS = [...Object.keys(DETAIL_TEXT), ...DETAIL_FLAGS];
+const DETAIL_COLUMNS = [...Object.keys(DETAIL_TEXT), ...DETAIL_FLAGS, 'visibility'];
 const COMPONENT_SELECT = `id, sample_id, sort_order, kind, name, component_function, sequence, uniprot_id, kda, copies,
   model_source, model_label, model_format, (model_data IS NOT NULL) AS has_model, model_at, model_job, model_status, model_error`;
 
@@ -47,6 +47,7 @@ function presentDetails(s) {
   const out = {};
   for (const k of Object.keys(DETAIL_TEXT)) out[k] = s[k];
   for (const k of DETAIL_FLAGS) out[k] = !!Number(s[k]);
+  out.visibility = s.visibility || 'private';
   return out;
 }
 

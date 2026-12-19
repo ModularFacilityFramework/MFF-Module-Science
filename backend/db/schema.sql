@@ -60,10 +60,12 @@ CREATE TABLE IF NOT EXISTS science_project_members (
   CONSTRAINT fk_science_members_project FOREIGN KEY (project_id) REFERENCES science_projects(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
--- Research materials: proteins, complexes (e.g. ribosomes) and ligands. Each
--- record has one owner and is private or public. Public: other users can find
--- it and link it into their own projects. Private: only usable in projects
--- owned by its owner (others create their own record).
+-- Research materials: ligands. (Proteins and complexes are samples with components:
+-- the rows of those kinds that were here were moved into science_samples by
+-- backend/services/materialMigration.js and are kept, unused.) Each record has
+-- one owner and is private or public. Public: other users can find it and link
+-- it into their own projects. Private: only usable in projects owned by its
+-- owner (others create their own record).
 CREATE TABLE IF NOT EXISTS science_materials (
   id BIGINT AUTO_INCREMENT PRIMARY KEY,
   kind ENUM('protein','complex','ligand') NOT NULL,
@@ -231,6 +233,8 @@ CREATE TABLE IF NOT EXISTS science_samples (
   specific_hazards TEXT NULL,
   containment_level VARCHAR(16) NULL,
   control_measures TEXT NULL,
+  -- Public: everyone with the page can see it (read only). Private: the people who can see its project, and those named on it.
+  visibility ENUM('private','public') NOT NULL DEFAULT 'private',
   KEY idx_sample_project (project_id),
   CONSTRAINT fk_science_samples_project FOREIGN KEY (project_id) REFERENCES science_projects(id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

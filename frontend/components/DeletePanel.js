@@ -41,7 +41,7 @@ function DeletePanel({ coreApi, project, onDeleted }) {
             <li>the project itself, so nobody can open or choose it any more, in Science or any other module;</li>
             <li>its sharing ({preview.shares.length ? preview.shares.map((s) => s.label).join(', ') : 'shared with nobody'});</li>
             <li>its list of items ({preview.item_count ? preview.items_by_module.map((m) => `${m.count} from ${m.module_id}`).join(', ') : 'none'});</li>
-            <li>its links to {preview.material_count} protein, complex and ligand record{preview.material_count === 1 ? '' : 's'} (the records themselves stay).</li>
+            <li>its links to {preview.material_count} ligand record{preview.material_count === 1 ? '' : 's'} (the records themselves stay).</li>
           </ul>
           <p style={{ fontSize: '13px', margin: '0 0 8px' }}>
             Nothing else is deleted: each module keeps its own data and files (for example CryoEM exports or Moorhen sessions), which then belong to no project;

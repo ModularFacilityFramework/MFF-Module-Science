@@ -142,6 +142,9 @@ function parseSample(body, people, keep = { pi: [], user: [] }, { keepComponentI
     if (!lenient) throw new HttpError(400, 'Non-hazardous cannot be combined with another hazard');
     details.hazard_none = 0;
   }
+  const visibility = body.visibility === undefined || body.visibility === null || body.visibility === '' ? 'private' : body.visibility;
+  if (!['private', 'public'].includes(visibility)) throw new HttpError(400, 'Visibility must be private or public');
+  details.visibility = visibility;
   return {
     projectId: body.project_id === null && lenient ? null : parseId(body.project_id, 'project'),
     sampleName: cleanString(body.sample_name, { max: 100, required: true, field: 'Sample name' }),
@@ -158,7 +161,7 @@ function parseSample(body, people, keep = { pi: [], user: [] }, { keepComponentI
 // sample: { created_by, project_id }; projectAccess: the user's level on its project
 // ('none' when there is no project); named: is the user named on it.
 function canSeeSample(sample, projectAccess, user, named) {
-  if (isStaff(user)) return true;
+  if (isStaff(user) || sample.visibility === 'public') return true;
   if (Number(sample.created_by) === Number(user.id) || named) return true;
   return sample.project_id !== null && sample.project_id !== undefined && canRead(projectAccess);
 }

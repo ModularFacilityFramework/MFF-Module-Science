@@ -90,9 +90,9 @@ module.exports = function buildRouter(coreApi) {
     }
 
     const materials = await conn.query(
-      `SELECT m.id, m.kind, m.name, m.description, m.uniprot_id, m.visibility, m.owner_user_id, pm.added_at
+      `SELECT m.id, m.name, m.description, m.smiles, m.visibility, m.owner_user_id, pm.added_at
          FROM science_project_materials pm JOIN science_materials m ON m.id = pm.material_id
-        WHERE pm.project_id = ? ORDER BY m.kind, m.name`,
+        WHERE pm.project_id = ? AND m.kind = 'ligand' ORDER BY m.name`,
       [project.id]
     );
     const isTemplate = (await findTemplateId(conn)) === Number(project.id);
@@ -317,7 +317,10 @@ module.exports = function buildRouter(coreApi) {
       'SELECT module_id, COUNT(*) AS n FROM science_project_items WHERE project_id = ? GROUP BY module_id ORDER BY module_id',
       [project.id]
     );
-    const [{ n: materials }] = await conn.query('SELECT COUNT(*) AS n FROM science_project_materials WHERE project_id = ?', [project.id]);
+    const [{ n: materials }] = await conn.query(
+      "SELECT COUNT(*) AS n FROM science_project_materials pm JOIN science_materials m ON m.id = pm.material_id WHERE pm.project_id = ? AND m.kind = 'ligand'",
+      [project.id]
+    );
     // Sample declarations are kept, with no project (science_samples.project_id SET NULL).
     const [{ n: samples }] = await conn.query('SELECT COUNT(*) AS n FROM science_samples WHERE project_id = ?', [project.id]);
     const shares = members.map((m) => ({ label: shareLabel(m, people), member_type: m.member_type, access: m.access }));
@@ -349,8 +352,8 @@ module.exports = function buildRouter(coreApi) {
 
   // POST /projects/:id/delete { confirm_number } - delete the project for good. Owner,
   // administrators, developers; confirm_number must be the project's number (e.g. P-0012).
-  // Removed: the project, its shares, its list of items and its links to proteins,
-  // complexes and ligands. Kept: the records themselves (materials), every module's own
+  // Removed: the project, its shares, its list of items and its links to ligands.
+  // Kept: the records themselves (materials), every module's own
   // data and files, the project's folder and all raw data (Science never deletes files),
   // its sample declarations (then in no project), and the project's history in science_project_log.
   router.post('/projects/:id/delete', auth, route(pool, async (req, res, conn) => {
@@ -407,7 +410,7 @@ module.exports = function buildRouter(coreApi) {
   router.post('/projects/:id/materials', auth, route(pool, async (req, res, conn) => {
     const { project } = await requireProject(conn, req, 'write');
     const materialId = parseId(req.body.material_id, 'material_id');
-    const rows = await conn.query('SELECT id, owner_user_id, visibility FROM science_materials WHERE id = ?', [materialId]);
+    const rows = await conn.query("SELECT id, owner_user_id, visibility FROM science_materials WHERE id = ? AND kind = 'ligand'", [materialId]);
     const material = rows[0];
     const visible = material && (material.visibility === 'public' || Number(material.owner_user_id) === Number(req.user.id) || isStaff(req.user));
     if (!visible) throw new HttpError(404, 'Material not found');

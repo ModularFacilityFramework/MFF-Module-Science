@@ -12,7 +12,7 @@ const HOLDERS = ['Cryo-EM grid', 'Capillary', 'Crystal loop', 'Crystallisation p
 const HAZARD_GROUPS = ['1', '2', '3', '4'];
 const LEFTOVER = [['removed_by_user', 'Removed by the user'], ['stored_minus80', 'Stored at -80 C']];
 const CONTAINMENT = ['CL1', 'CL2', 'CL3', 'CL4'];
-const TEXT_KEYS = ['buffer', 'ph', 'quantity', 'quantity_unit', 'concentration', 'concentration_unit', 'leftover', 'leftover_notes', 'scientific_question', 'tundra_expectation', 'symmetry', 'assembly_size_angstrom', 'nomenclature_override', 'construct_notes', 'immediate_source_organism', 'sample_type', 'holder', 'hazard_group', 'specific_hazards', 'containment_level', 'control_measures'];
+const TEXT_KEYS = ['visibility', 'buffer', 'ph', 'quantity', 'quantity_unit', 'concentration', 'concentration_unit', 'leftover', 'leftover_notes', 'scientific_question', 'tundra_expectation', 'symmetry', 'assembly_size_angstrom', 'nomenclature_override', 'construct_notes', 'immediate_source_organism', 'sample_type', 'holder', 'hazard_group', 'specific_hazards', 'containment_level', 'control_measures'];
 const FLAG_KEYS = ['hazard_biological', 'hazard_chemical', 'hazard_radiological', 'hazard_none', 'schedule5', 'genetically_modified', 'human_cells'];
 
 let counter = 0;
@@ -23,6 +23,7 @@ export const emptyComponent = (kind = 'protein') => ({ key: newKey(), id: null, 
 export function emptyDraft(projectId = '') {
   const d = { id: null, project_id: projectId, sample_name: '', function: '', source_organism: '', expression_organism: '', pi_ids: [], user_ids: [], components: [] };
   for (const k of TEXT_KEYS) d[k] = '';
+  d.visibility = 'private';
   for (const k of FLAG_KEYS) d[k] = false;
   return d;
 }
@@ -292,6 +293,13 @@ function SampleForm({ coreApi, draft, setDraft, choices, fixedProject, onSave, o
             {field('source_organism', 'Source organism', 'samples.source_organism', 255)}
             {field('immediate_source_organism', 'Immediate source organism', 'samples.immediate_source_organism', 255)}
             {field('expression_organism', 'Expression organism', 'samples.expression_organism', 255)}
+          </div>
+          <div>
+            <label className="mff-label">Who can see it <coreApi.ui.HelpTip module="science" tab="science" tipKey="samples.visibility" /></label>
+            <select className="mff-input" value={draft.visibility} disabled={readOnly} onChange={(e) => set('visibility', e.target.value)}>
+              <option value="private">Private - the people who can see its project, and those named on it</option>
+              <option value="public">Public - everyone with the Samples page can see it</option>
+            </select>
           </div>
           <PeopleChoice coreApi={coreApi} label="Principal investigators (PIs)" boxTitle="PIs" tipKey="samples.pis" options={withKept(choices.pis, draft.kept_pis)}
             chosen={draft.pi_ids} onChange={(v) => set('pi_ids', v)} readOnly={readOnly} />
