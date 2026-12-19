@@ -319,7 +319,7 @@ module.exports = function buildRouter(coreApi) {
     if (!external) return;
 
     // A module's old sample, brought in with its own data, once. The user it acts for is the maker.
-    // The project is the Science project (none, or the Project template, keeps the sample without one).
+    // The project is the Science project (none, the Project template, or one that is gone or not writable, keeps the sample without one).
     router.post('/external/sample-imports', moduleAuth, route(pool, async (req, res, conn) => {
       const moduleId = callerModule(req);
       const body = req.body || {};
@@ -334,7 +334,16 @@ module.exports = function buildRouter(coreApi) {
         if (Number(n)) projectId = null;
       }
       const f = parseSample({ ...body, project_id: projectId }, people, undefined, { lenient: true });
-      const project = projectId === null ? null : await targetProject(conn, projectId, req.user);
+      // An import is never refused for its project: one that is gone, archived, or the person cannot
+      // write to leaves the sample with no project (seen by its maker, people named, staff), so nothing is lost.
+      let project = null;
+      if (projectId !== null) {
+        try {
+          project = await targetProject(conn, projectId, req.user);
+        } catch (err) {
+          if (!(err instanceof HttpError)) throw err;
+        }
+      }
       const made = body.created_at ? new Date(body.created_at) : null;
       if (body.created_at && Number.isNaN(made.getTime())) throw new HttpError(400, 'created_at is not a date');
       const id = await inTransaction(conn, async () => {
