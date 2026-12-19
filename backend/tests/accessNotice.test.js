@@ -3,6 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+require('./helpers/coreStub');
 const { buildNotice, sendNotice, accessByUser, PATH } = require('../services/accessNotice');
 
 const user = (id, over = {}) => ({ id, username: `u${id}`, group_id: null, account_type: 'standard', roles: [], ...over });
@@ -81,7 +82,6 @@ test('one call per person to slurm, with the caller\'s token and SLURM\'s body',
   assert.deepEqual(seen.map((a) => a.slice(0, 4)), [['Bearer t', 'slurm', 'POST', PATH], ['Bearer t', 'slurm', 'POST', PATH]]);
   assert.deepEqual(seen.map((a) => a[4].body), [{ projectId: 12, userId: 2, access: 'none' }, { projectId: 12, userId: 3, access: 'none' }]);
   assert.equal(await sendNotice(core, null, removal()), 0); // no token: nothing sent
-  assert.equal(await sendNotice({}, 'Bearer t', removal()), 0); // no callModule: nothing sent
 });
 
 test('slurm not installed: silent; a refusal that would come back the same (400, 401, 403): logged, not tried again', async () => {
@@ -158,5 +158,5 @@ test('every route that changes shares, the owner or deletes a project tells slur
     assert.equal(tells, answers, r);
   }
   const manifest = JSON.parse(fs.readFileSync(path.join(__dirname, '../../module.manifest.json'), 'utf8'));
-  assert.deepEqual(manifest.optionalCalls, ['slurm']);
+  assert.deepEqual(manifest.optionalCalls, ['slurm', 'abcfold']);
 });

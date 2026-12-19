@@ -46,13 +46,15 @@ test('every Science screen route is guarded by its page', () => {
     ...guards(require('../routes/sampleRoutes')),
     ...guards(require('../routes/requestRoutes'))
   };
+  // The sample routes for other modules (/external/...) are checked in the next test.
+  for (const route of Object.keys(routes)) if (route.split(' ')[1].startsWith('/external')) delete routes[route];
   for (const [route, keys] of Object.entries(routes)) {
     assert.ok(keys && keys.length, `${route} has no page check`);
     const path = route.split(' ')[1];
     if (path === '/status') assert.deepEqual(keys, ALL_PAGES);
     else if (path.startsWith('/approvals')) assert.deepEqual(keys, ['project_approvals'], route);
     else if (route === 'GET /materials') assert.deepEqual(keys, ['materials', 'projects']);
-    else if (route === 'GET /samples' || route === 'GET /samples/choices') assert.deepEqual(keys, ['samples', 'projects'], route);
+    else if (route.startsWith('GET /samples')) assert.deepEqual(keys, ['samples', 'projects'], route);
     else if (path.startsWith('/projects') || path === '/share-targets') assert.deepEqual(keys, ['projects'], route);
     else if (path.startsWith('/materials')) assert.deepEqual(keys, ['materials'], route);
     else if (path.startsWith('/samples')) assert.deepEqual(keys, ['samples'], route);
@@ -64,5 +66,9 @@ test('every Science screen route is guarded by its page', () => {
 
 test('the routes for other modules and for Nucleo have no Science page check', () => {
   for (const keys of Object.values(guards(require('../routes/externalRoutes')))) assert.equal(keys, null);
+  const sampleRoutes = guards(require('../routes/sampleRoutes'));
+  const forModules = Object.entries(sampleRoutes).filter(([route]) => route.split(' ')[1].startsWith('/external'));
+  assert.ok(forModules.length >= 10);
+  for (const [, keys] of forModules) assert.equal(keys, null);
   for (const keys of Object.values(guards(require('../routes/serviceRoutes')))) assert.equal(keys, null);
 });

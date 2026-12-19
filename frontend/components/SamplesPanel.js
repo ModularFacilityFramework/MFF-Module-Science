@@ -5,17 +5,27 @@
 // Rules are the server's (backend/services/samples.js); can_change comes from it.
 // Search, project filter, sort and an unsaved form are kept per user.
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { errorText } from '../lib/ui';
+import { chip, errorText } from '../lib/ui';
+import SampleForm, { KIND_NAMES, emptyDraft, draftFromSample, bodyFromDraft, validDraft, completeDraft } from './SampleForm';
 import { usePageAccess, PAGES } from '../lib/access';
 
 const names = (list) => list.map((p) => p.label).join(', ');
 const projectText = (p) => (p ? (p.is_personal ? p.title : `${p.number} ${p.title}`) : 'No project (deleted)');
+
+// "Spo (protein) x2, Strand (dna), 3-mer": what it is made of, for the table.
+const componentsText = (s) => (s.components.length
+  ? `${s.components.map((c) => `${c.name} (${KIND_NAMES[c.kind]}${c.copies > 1 ? ` x${c.copies}` : ''})`).join(', ')}; ${s.total_mers}-mer`
+  : '');
+const HAZARDS = [['hazard_biological', 'Biological'], ['hazard_chemical', 'Chemical'], ['hazard_radiological', 'Radiological'], ['hazard_none', 'Non-hazardous']];
+const hazardsText = (s) => HAZARDS.filter(([k]) => s[k]).map(([, label]) => label).join(', ');
 
 const COLUMNS = {
   sample_name: { type: 'text' },
   function: { type: 'text' },
   source_organism: { type: 'text' },
   expression_organism: { type: 'text' },
+  components: { value: (s) => componentsText(s), type: 'text' },
+  hazards: { value: (s) => hazardsText(s), type: 'text' },
   pis: { value: (s) => names(s.pis), type: 'text' },
   users: { value: (s) => names(s.users), type: 'text' },
   project: { value: (s) => projectText(s.project), type: 'text' },
@@ -26,90 +36,22 @@ const headersFor = (withProject) => [
   ['function', 'Function', 'samples.function'],
   ['source_organism', 'Source organism', 'samples.source_organism'],
   ['expression_organism', 'Expression organism', 'samples.expression_organism'],
+  ['components', 'Components', 'samples.components'],
+  ['hazards', 'Hazards', 'samples.hazards'],
   ['pis', 'PIs', 'samples.pis'],
   ['users', 'Users', 'samples.users'],
   ...(withProject ? [['project', 'Project', 'samples.project']] : []),
   ['updated_at', 'Updated']
 ];
 
-const EMPTY = { id: null, project_id: '', sample_name: '', function: '', source_organism: '', expression_organism: '', pi_ids: [], user_ids: [] };
-const ids = (v) => Array.isArray(v) && v.every((n) => Number.isInteger(n));
-const validDraft = (d) => d === null || (d && typeof d === 'object' && typeof d.sample_name === 'string' && ids(d.pi_ids) && ids(d.user_ids));
-
-// The people of one kind on a declaration, in core's boxes of names (core 0.1.389).
-function PeopleChoice({ coreApi, label, boxTitle, tipKey, options, chosen, onChange }) {
-  const byId = new Map(options.map((o) => [o.id, o.label]));
-  return (
-    <div>
-      <label className="mff-label">{label} <coreApi.ui.HelpTip module="science" tab="science" tipKey={tipKey} /></label>
-      <coreApi.ui.PeopleBoxes
-        boxes={[{ key: 'chosen', title: boxTitle, main: true, empty: 'Nobody chosen.' }]}
-        value={{ chosen: chosen.map((id) => ({ type: 'user', id, label: byId.get(id) || `User #${id}` })) }}
-        onChange={(value) => onChange(value.chosen.map((p) => Number(p.id)))}
-        choices={options.map((o) => ({ type: 'user', id: o.id, name: o.label }))}
-        outTitle="Not chosen"
-      />
-    </div>
-  );
-}
-
-function SampleForm({ coreApi, draft, setDraft, choices, fixedProject, onSave, onCancel, saving, error }) {
-  const set = (key, value) => setDraft({ ...draft, [key]: value });
-  const text = (key, label, tipKey, max, required = false) => (
-    <>
-      <label className="mff-label">{label}{required ? ' *' : ''} <coreApi.ui.HelpTip module="science" tab="science" tipKey={tipKey} /></label>
-      <input className="mff-input mff-input-block" maxLength={max} value={draft[key]} onChange={(e) => set(key, e.target.value)} />
-    </>
-  );
-  // An existing declaration may sit in a project the user can no longer choose: keep it on offer.
-  const projects = choices.projects.some((p) => p.id === Number(draft.project_id)) || !draft.project_label
-    ? choices.projects
-    : [{ id: Number(draft.project_id), label: draft.project_label }, ...choices.projects];
-  return (
-    <coreApi.ui.Dialog
-      title={draft.id ? 'Edit sample declaration' : 'New sample declaration'}
-      onClose={onCancel}
-      width={760}
-      actions={(
-        <>
-          <button className="mff-btn mff-btn-primary" disabled={saving || !draft.sample_name.trim() || !draft.project_id} onClick={onSave}>{saving ? 'Saving...' : draft.id ? 'Save' : 'Create'}</button>
-          <button className="mff-btn" onClick={onCancel}>Cancel</button>
-        </>
-      )}
-    >
-      {!fixedProject && (
-        <>
-          <label className="mff-label">Project * <coreApi.ui.HelpTip module="science" tab="science" tipKey="samples.project" /></label>
-          <select className="mff-input" style={{ minWidth: '300px' }} value={draft.project_id} onChange={(e) => set('project_id', e.target.value)}>
-            <option value="">Choose...</option>
-            {projects.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
-          </select>
-        </>
-      )}
-      {text('sample_name', 'Sample name (acronym)', 'samples.sample_name', 100, true)}
-      {text('function', 'Function', 'samples.function', 255)}
-      {text('source_organism', 'Source organism', 'samples.source_organism', 255)}
-      {text('expression_organism', 'Expression organism', 'samples.expression_organism', 255)}
-      <PeopleChoice coreApi={coreApi} label="Principal investigators (PIs)" boxTitle="PIs" tipKey="samples.pis" options={withKept(choices.pis, draft.kept_pis)}
-        chosen={draft.pi_ids} onChange={(v) => set('pi_ids', v)} />
-      <PeopleChoice coreApi={coreApi} label="Users" boxTitle="Users" tipKey="samples.users" options={withKept(choices.users, draft.kept_users)}
-        chosen={draft.user_ids} onChange={(v) => set('user_ids', v)} />
-      {error && <div className="mff-error">{error}</div>}
-    </coreApi.ui.Dialog>
-  );
-}
-
-// People already on a declaration stay listed even if they can no longer be chosen.
-function withKept(options, kept) {
-  const known = new Set(options.map((o) => o.id));
-  return [...options, ...(kept || []).filter((p) => !known.has(p.id))];
-}
-
 function SamplesPanel({ coreApi, projectId = null, canWrite = true }) {
   const { api } = coreApi;
   const scopeKey = projectId ? `science.project.samples` : 'science.samples';
   const [projectFilter, setProjectFilter] = coreApi.usePageState('science.samples.project', '', (v) => typeof v === 'string');
-  const [draft, setDraft, resetDraft] = coreApi.usePageState(projectId ? `science.project:${projectId}.sampleDraft` : 'science.samples.draft', null, validDraft);
+  const [savedDraft, setDraft, resetDraft] = coreApi.usePageState(projectId ? `science.project:${projectId}.sampleDraft` : 'science.samples.draft', null, validDraft);
+  const [viewId, setViewId, resetView] = coreApi.usePageState(projectId ? `science.project:${projectId}.sampleView` : 'science.samples.view', null, (v) => v === null || Number.isInteger(v));
+  // A draft saved before the sample had these parts still opens.
+  const draft = savedDraft === null ? null : completeDraft(savedDraft);
   const [rows, setRows] = useState(null);
   const [choices, setChoices] = useState(null);
   const [error, setError] = useState('');
@@ -143,50 +85,34 @@ function SamplesPanel({ coreApi, projectId = null, canWrite = true }) {
   );
   const search = coreApi.useSearchedRows(inProject, {
     rememberAs: `${scopeKey}.find`,
-    text: (s) => [s.sample_name, s.function, s.source_organism, s.expression_organism, names(s.pis), names(s.users), projectText(s.project)].join(' ')
+    text: (s) => [s.sample_name, s.function, s.source_organism, s.immediate_source_organism, s.expression_organism, componentsText(s), hazardsText(s), s.symmetry, s.buffer, s.scientific_question, names(s.pis), names(s.users), projectText(s.project)].join(' ')
   });
   const table = coreApi.useSortedRows(search.rows, COLUMNS, { rememberAs: projectId ? 'science.project.samples.table' : 'science.samples.table', defaultSort: { column: 'updated_at', direction: 'desc' } });
+
+  // The sample being looked at (read-only); one that has gone is dropped quietly.
+  const viewing = viewId !== null && rows ? rows.find((r) => r.id === viewId) || null : null;
+  useEffect(() => {
+    if (viewId !== null && rows && !rows.some((r) => r.id === viewId)) resetView();
+  }, [viewId, rows, resetView]);
 
   const writable = choices ? choices.projects : [];
   const canAdd = canWritePage && (projectId ? canWrite && writable.some((p) => p.id === Number(projectId)) : writable.length > 0);
 
   function startNew() {
-    setDraft({ ...EMPTY, project_id: projectId ? String(projectId) : activeFilter && activeFilter !== 'none' && writable.some((p) => String(p.id) === activeFilter) ? activeFilter : '' });
+    setDraft(emptyDraft(projectId ? String(projectId) : activeFilter && activeFilter !== 'none' && writable.some((p) => String(p.id) === activeFilter) ? activeFilter : ''));
   }
-  function edit(s) {
-    setDraft({
-      id: s.id,
-      project_id: s.project ? String(s.project.id) : '',
-      project_label: s.project ? projectText(s.project) : '',
-      sample_name: s.sample_name || '',
-      function: s.function || '',
-      source_organism: s.source_organism || '',
-      expression_organism: s.expression_organism || '',
-      pi_ids: s.pis.map((p) => p.id),
-      user_ids: s.users.map((p) => p.id),
-      kept_pis: s.pis,
-      kept_users: s.users
-    });
-  }
+  const edit = (s) => setDraft(draftFromSample(s, projectText));
   function save() {
     setSaving(true);
     setError('');
-    const body = {
-      project_id: Number(draft.project_id),
-      sample_name: draft.sample_name,
-      function: draft.function,
-      source_organism: draft.source_organism,
-      expression_organism: draft.expression_organism,
-      pi_ids: draft.pi_ids,
-      user_ids: draft.user_ids
-    };
+    const body = bodyFromDraft(draft);
     (draft.id ? api.put(`/science/samples/${draft.id}`, body) : api.post('/science/samples', body))
       .then(() => { resetDraft(); load(); })
       .catch((err) => setError(errorText(err)))
       .finally(() => setSaving(false));
   }
   function remove(s) {
-    if (!window.confirm(`Delete the sample declaration "${s.sample_name}"? This cannot be undone.`)) return;
+    if (!window.confirm(`Delete the sample "${s.sample_name}"? This cannot be undone.`)) return;
     setError('');
     api.delete(`/science/samples/${s.id}`).then(load).catch((err) => setError(errorText(err)));
   }
@@ -197,8 +123,11 @@ function SamplesPanel({ coreApi, projectId = null, canWrite = true }) {
       {draft !== null && choices && (
         <SampleForm coreApi={coreApi} draft={draft} setDraft={setDraft} choices={choices} fixedProject={!!projectId} onSave={save} onCancel={resetDraft} saving={saving} error={error} />
       )}
+      {draft === null && viewing && choices && (
+        <SampleForm coreApi={coreApi} draft={draftFromSample(viewing, projectText)} setDraft={() => {}} choices={choices} fixedProject={!!projectId} onCancel={resetView} readOnly />
+      )}
       <div className="mff-toolbar">
-        {canAdd && <button className="mff-btn mff-btn-primary" onClick={startNew}>+ New sample declaration</button>}
+        {canAdd && <button className="mff-btn mff-btn-primary" onClick={startNew}>+ New sample</button>}
         <coreApi.ui.SearchBox search={search} placeholder="Search sample, organism, PI, user" />
         {!projectId && (
           <select className="mff-input" value={activeFilter} onChange={(e) => setProjectFilter(e.target.value)}>
@@ -211,7 +140,7 @@ function SamplesPanel({ coreApi, projectId = null, canWrite = true }) {
       {rows === null ? (
         <div className="mff-loading">Loading...</div>
       ) : table.rows.length === 0 ? (
-        <div className="mff-empty">{rows.length ? 'No sample declaration matches.' : 'No sample declarations yet.'}</div>
+        <div className="mff-empty">{rows.length ? 'No sample matches.' : 'No samples yet.'}</div>
       ) : (
         <div className="mff-table-wrap">
           <table className="mff-table">
@@ -223,10 +152,12 @@ function SamplesPanel({ coreApi, projectId = null, canWrite = true }) {
             <tbody>
               {table.rows.map((s) => (
                 <tr key={s.id}>
-                  <td><strong>{s.sample_name}</strong></td>
+                  <td><button className="mff-btn mff-btn-link" onClick={() => setViewId(s.id)}>{s.sample_name}</button></td>
                   <td>{s.function}</td>
                   <td>{s.source_organism}</td>
                   <td>{s.expression_organism}</td>
+                  <td>{componentsText(s)}</td>
+                  <td>{HAZARDS.filter(([k]) => s[k]).map(([k, label]) => <span key={k} className={chip(k === 'hazard_none' ? 'ok' : 'warn')}>{label}</span>)}</td>
                   <td>{names(s.pis)}</td>
                   <td>{names(s.users)}</td>
                   {!projectId && <td>{projectText(s.project)}</td>}

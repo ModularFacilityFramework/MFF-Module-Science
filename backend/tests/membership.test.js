@@ -210,9 +210,7 @@ test('the requester is notified of a decision, and a failing notification change
   await notifyDecision({ notify: async () => { throw new Error('mail down'); } }, { ...request, status: 'declined' });
 });
 
-test('core\'s rule for who may create: null without it, true only for true, false when it fails', async () => {
-  assert.equal(await coreMayCreate({}, person(1)), null);
-  assert.equal(await coreMayCreate({ projects: {} }, person(1)), null);
+test('core\'s rule for who may create: true only for true, false when it fails', async () => {
   const core = (answer) => ({ projects: { mayCreate: async () => answer } });
   assert.equal(await coreMayCreate(core(true), person(1)), true);
   assert.equal(await coreMayCreate(core(false), person(1)), false);

@@ -183,10 +183,12 @@ CREATE TABLE IF NOT EXISTS science_personal_projects (
   CONSTRAINT fk_science_personal_project FOREIGN KEY (project_id) REFERENCES science_projects(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
--- Sample declarations (ported from the old NUSBF app's "Sample Details", 04/12/2026):
--- what a sample is, linked to a Science project, with its PIs and users.
--- project_id is NULL once its project is deleted: the declaration is kept and then
+-- The sample: the ONE place for sample information for every module (CryoEM now,
+-- MX and XChem later), and the health and safety declaration Diamond's UAS asks
+-- for. Linked to a Science project, with its PIs and users.
+-- project_id is NULL once its project is deleted: the sample is kept and then
 -- seen by its maker, the people named on it, administrators and developers.
+-- Its components (protein, DNA, RNA) are in science_sample_components.
 CREATE TABLE IF NOT EXISTS science_samples (
   id BIGINT AUTO_INCREMENT PRIMARY KEY,
   project_id BIGINT NULL,
@@ -198,8 +200,74 @@ CREATE TABLE IF NOT EXISTS science_samples (
   updated_by BIGINT NULL,
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  -- The sample's own data (from CryoEM's sample).
+  buffer TEXT NULL,
+  ph VARCHAR(32) NULL,
+  quantity VARCHAR(100) NULL,
+  concentration VARCHAR(100) NULL,
+  leftover VARCHAR(255) NULL,
+  scientific_question TEXT NULL,
+  -- Possible symmetry (for cryo-EM), e.g. C1, C2, D3, T, O, I; and notes on the construct.
+  symmetry VARCHAR(32) NULL,
+  construct_notes TEXT NULL,
+  -- Safety: what UAS's sample ERA asks.
+  hazard_biological TINYINT(1) NOT NULL DEFAULT 0,
+  hazard_chemical TINYINT(1) NOT NULL DEFAULT 0,
+  hazard_radiological TINYINT(1) NOT NULL DEFAULT 0,
+  hazard_none TINYINT(1) NOT NULL DEFAULT 0,
+  immediate_source_organism VARCHAR(255) NULL,
+  sample_type VARCHAR(64) NULL,
+  holder VARCHAR(128) NULL,
+  schedule5 TINYINT(1) NOT NULL DEFAULT 0,
+  genetically_modified TINYINT(1) NOT NULL DEFAULT 0,
+  human_cells TINYINT(1) NOT NULL DEFAULT 0,
+  hazard_group VARCHAR(16) NULL,
+  specific_hazards TEXT NULL,
+  containment_level VARCHAR(16) NULL,
+  control_measures TEXT NULL,
   KEY idx_sample_project (project_id),
   CONSTRAINT fk_science_samples_project FOREIGN KEY (project_id) REFERENCES science_projects(id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- What a sample is made of: a protein, DNA or RNA, each with its name, function,
+-- sequence, mass (kDa) and copies (copies give the biological unit as a number
+-- of mers). A protein also keeps its homology model: found online (AlphaFold DB
+-- by UniProt id) or calculated by ABCFold; the model file itself is model_data
+-- (mmCIF or PDB text) and is never sent with the lists.
+CREATE TABLE IF NOT EXISTS science_sample_components (
+  id BIGINT AUTO_INCREMENT PRIMARY KEY,
+  sample_id BIGINT NOT NULL,
+  sort_order INT NOT NULL DEFAULT 0,
+  kind ENUM('protein','dna','rna') NOT NULL,
+  name VARCHAR(255) NOT NULL,
+  component_function VARCHAR(255) NULL,
+  sequence MEDIUMTEXT NULL,
+  uniprot_id VARCHAR(40) NULL,
+  kda DECIMAL(12,3) NULL,
+  copies INT NOT NULL DEFAULT 1,
+  model_source VARCHAR(16) NULL,
+  model_label VARCHAR(255) NULL,
+  model_format VARCHAR(8) NULL,
+  model_data LONGTEXT NULL,
+  model_at TIMESTAMP NULL DEFAULT NULL,
+  model_job VARCHAR(64) NULL,
+  model_job_project BIGINT NULL,
+  model_status VARCHAR(16) NULL,
+  model_error VARCHAR(500) NULL,
+  KEY idx_component_sample (sample_id, sort_order),
+  CONSTRAINT fk_science_components_sample FOREIGN KEY (sample_id) REFERENCES science_samples(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- A module's old local sample brought into Science (backend/services/sampleImports.js):
+-- which module made it and its own id. The primary key makes the import safe to repeat.
+CREATE TABLE IF NOT EXISTS science_sample_imports (
+  module_id VARCHAR(64) NOT NULL,
+  old_id VARCHAR(128) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
+  sample_id BIGINT NOT NULL,
+  imported_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (module_id, old_id),
+  UNIQUE KEY uq_sample_import (sample_id),
+  CONSTRAINT fk_science_sample_imports_sample FOREIGN KEY (sample_id) REFERENCES science_samples(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- The people named on a sample declaration: role 'pi' or 'user'. Information
