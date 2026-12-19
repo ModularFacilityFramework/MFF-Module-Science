@@ -60,9 +60,8 @@ CREATE TABLE IF NOT EXISTS science_project_members (
   CONSTRAINT fk_science_members_project FOREIGN KEY (project_id) REFERENCES science_projects(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
--- Research materials: ligands. (Proteins and complexes are samples with components:
--- the rows of those kinds that were here were moved into science_samples by
--- backend/services/materialMigration.js and are kept, unused.) Each record has
+-- Research materials: ligands. (Proteins and complexes are samples with components;
+-- rows of those kinds that an earlier version kept here are no longer used.) Each record has
 -- one owner and is private or public. Public: other users can find it and link
 -- it into their own projects. Private: only usable in projects owned by its
 -- owner (others create their own record).
@@ -266,18 +265,6 @@ CREATE TABLE IF NOT EXISTS science_sample_components (
   model_error VARCHAR(500) NULL,
   KEY idx_component_sample (sample_id, sort_order),
   CONSTRAINT fk_science_components_sample FOREIGN KEY (sample_id) REFERENCES science_samples(id) ON DELETE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
-
--- A module's old local sample brought into Science (backend/services/sampleImports.js):
--- which module made it and its own id. The primary key makes the import safe to repeat.
-CREATE TABLE IF NOT EXISTS science_sample_imports (
-  module_id VARCHAR(64) NOT NULL,
-  old_id VARCHAR(128) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
-  sample_id BIGINT NOT NULL,
-  imported_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-  PRIMARY KEY (module_id, old_id),
-  UNIQUE KEY uq_sample_import (sample_id),
-  CONSTRAINT fk_science_sample_imports_sample FOREIGN KEY (sample_id) REFERENCES science_samples(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- The people named on a sample declaration: role 'pi' or 'user'. Information

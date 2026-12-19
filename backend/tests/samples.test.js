@@ -91,7 +91,6 @@ test('parse: the sample data and the safety fields', () => {
   assert.equal(f.details.genetically_modified, 0);
   assert.equal(f.details.containment_level, 'CL2');
   assert.throws(() => parseSample({ project_id: 7, sample_name: 'A', hazard_none: true, hazard_biological: true }, people), /Non-hazardous/);
-  assert.equal(parseSample({ project_id: 7, sample_name: 'A', hazard_none: true, hazard_biological: true }, people, undefined, { lenient: true }).details.hazard_none, 0);
 });
 
 test('components: kinds, sequences cleaned, copies and kDa, own ids only', () => {
@@ -110,7 +109,6 @@ test('components: kinds, sequences cleaned, copies and kDa, own ids only', () =>
   assert.equal(list[1].copies, 1);
   assert.equal(list[2].id, 4);
   assert.throws(() => parseComponents([{ kind: 'dna', name: 'x', sequence: 'ACGZ' }]), /not allowed for a dna/);
-  assert.equal(parseComponents([{ kind: 'dna', name: 'x', sequence: 'ACGZ' }], { lenient: true })[0].sequence, 'ACGZ');
   assert.throws(() => parseComponents([{ kind: 'lipid', name: 'x' }]), /protein, DNA or RNA/);
   assert.throws(() => parseComponents([{ kind: 'protein', name: '' }]), /name is required/);
   assert.throws(() => parseComponents([{ id: 9, kind: 'protein', name: 'x' }], { keepIds: [4] }), /not part of this sample/);

@@ -19,9 +19,6 @@
 //   POST   /samples/:id/components/:cid/model/check      reads the running job; keeps the model when it is done
 //   GET    /samples/:id/components/:cid/model            { format, label, data } (the model file as text)
 //   DELETE /samples/:id/components/:cid/model
-//   Modules only:
-//   POST   /external/sample-imports   { old_id, created_at?, ...the same fields } -> { id, created }; once per (module, old_id)
-//   GET    /external/sample-imports   { <old_id>: <sample id> } for the calling module
 const express = require('express');
 const { route, HttpError, parseId } = require('../services/http');
 const { loadPeople, describeUser } = require('../services/people');
@@ -48,13 +45,6 @@ module.exports = function buildRouter(coreApi) {
   // No Science page check for other modules: project access decides.
   const moduleAuth = coreApi.authenticateToken;
   const pool = coreApi.pool;
-
-  // The module that is calling, as core vouches for it.
-  function callerModule(req) {
-    const id = req.delegatedFrom || (req.user && req.user.backgroundBy);
-    if (!id) throw new HttpError(400, 'This route is for modules: call it through coreApi.callModule');
-    return String(id);
-  }
 
   // Every project the user can read, by id, with their access (archived included).
   async function readableProjects(conn, user, people) {
@@ -146,7 +136,7 @@ module.exports = function buildRouter(coreApi) {
   const token = (req) => req.headers.authorization;
 
   // Everything below is mounted for the screens and for modules.
-  function mount(prefix, authForWrite, authForRead, external) {
+  function mount(prefix, authForWrite, authForRead) {
     const at = (path) => `${prefix}${path}`;
 
     router.get(at('/samples'), authForRead, route(pool, async (req, res, conn) => {
@@ -315,63 +305,10 @@ module.exports = function buildRouter(coreApi) {
       );
       res.status(204).end();
     }));
-
-    if (!external) return;
-
-    // A module's old sample, brought in with its own data, once. The user it acts for is the maker.
-    // The project is the Science project (none, the Project template, or one that is gone or not writable, keeps the sample without one).
-    router.post('/external/sample-imports', moduleAuth, route(pool, async (req, res, conn) => {
-      const moduleId = callerModule(req);
-      const body = req.body || {};
-      const oldId = typeof body.old_id === 'string' || typeof body.old_id === 'number' ? String(body.old_id).trim() : '';
-      if (!oldId || oldId.length > 128) throw new HttpError(400, 'old_id is required');
-      const already = await conn.query('SELECT sample_id FROM science_sample_imports WHERE module_id = ? AND old_id = ?', [moduleId, oldId]);
-      if (already[0]) return res.json({ id: Number(already[0].sample_id), created: false });
-      const people = await loadPeople(coreApi);
-      let projectId = body.project_id === undefined || body.project_id === null || body.project_id === '' ? null : parseId(body.project_id, 'project');
-      if (projectId !== null) {
-        const [{ n }] = await conn.query('SELECT COUNT(*) AS n FROM science_template WHERE project_id = ?', [projectId]);
-        if (Number(n)) projectId = null;
-      }
-      const f = parseSample({ ...body, project_id: projectId }, people, undefined, { lenient: true });
-      // An import is never refused for its project: one that is gone, archived, or the person cannot
-      // write to leaves the sample with no project (seen by its maker, people named, staff), so nothing is lost.
-      let project = null;
-      if (projectId !== null) {
-        try {
-          project = await targetProject(conn, projectId, req.user);
-        } catch (err) {
-          if (!(err instanceof HttpError)) throw err;
-        }
-      }
-      const made = body.created_at ? new Date(body.created_at) : null;
-      if (body.created_at && Number.isNaN(made.getTime())) throw new HttpError(400, 'created_at is not a date');
-      const id = await inTransaction(conn, async () => {
-        const r = await conn.query(
-          `INSERT INTO science_samples (project_id, sample_name, sample_function, source_organism, expression_organism, created_by, created_at, ${COLUMN_LIST})
-           VALUES (?, ?, ?, ?, ?, ?, ?, ${COLUMN_MARKS})`,
-          [project ? project.id : null, f.sampleName, f.sampleFunction, f.sourceOrganism, f.expressionOrganism, req.user.id, made || new Date(), ...detailValues(f.details)]
-        );
-        const newId = Number(r.insertId);
-        await savePeople(conn, newId, f.piIds, f.userIds);
-        if (f.components) await saveComponents(conn, newId, f.components);
-        await conn.query('INSERT INTO science_sample_imports (module_id, old_id, sample_id) VALUES (?, ?, ?)', [moduleId, oldId, newId]);
-        if (project) await logChange(conn, project, req.user.id, 'sample_declared', { targetType: 'sample', targetId: newId, targetLabel: f.sampleName });
-        return newId;
-      });
-      res.status(201).json({ id, created: true });
-    }));
-
-    router.get('/external/sample-imports', moduleAuth, route(pool, async (req, res, conn) => {
-      const rows = await conn.query('SELECT old_id, sample_id FROM science_sample_imports WHERE module_id = ?', [callerModule(req)]);
-      const out = {};
-      for (const r of rows) out[r.old_id] = Number(r.sample_id);
-      res.json(out);
-    }));
   }
 
-  mount('', auth, readAuth, false);
-  mount('/external', moduleAuth, moduleAuth, true);
+  mount('', auth, readAuth);
+  mount('/external', moduleAuth, moduleAuth);
 
   return router;
 };

@@ -61,13 +61,13 @@ const SEQUENCE_LETTERS = { protein: /^[A-Z*-]+$/, dna: /^[ACGTRYKMSWBDHVNU-]+$/,
 const flag = (v) => (v === true || v === 1 || v === '1' || v === 'true' ? 1 : 0);
 
 // A sequence as typed or pasted (FASTA header, spaces, line breaks, numbers): letters only, upper case.
-function cleanSequence(value, kind, lenient) {
+function cleanSequence(value, kind) {
   if (value === undefined || value === null || value === '') return null;
   if (typeof value !== 'string') throw new HttpError(400, 'Sequence must be text');
   const seq = value.replace(/^>.*$/gm, '').replace(/[\s\d]/g, '').toUpperCase();
   if (!seq) return null;
   if (seq.length > MAX_SEQUENCE) throw new HttpError(400, `Sequence is too long (max ${MAX_SEQUENCE} letters)`);
-  if (!lenient && !SEQUENCE_LETTERS[kind].test(seq)) throw new HttpError(400, `The ${kind} sequence has letters that are not allowed for a ${kind}`);
+  if (!SEQUENCE_LETTERS[kind].test(seq)) throw new HttpError(400, `The ${kind} sequence has letters that are not allowed for a ${kind}`);
   return seq;
 }
 
@@ -80,7 +80,7 @@ function cleanNumber(value, { field, max, integer = false, min = 0 }) {
 
 // The components of a sample: [{ id?, kind, name, function, sequence, uniprot_id, kda, copies }].
 // An id must be one of the sample's own components (keepIds).
-function parseComponents(list, { keepIds = [], lenient = false } = {}) {
+function parseComponents(list, { keepIds = [] } = {}) {
   if (list === undefined || list === null) return [];
   if (!Array.isArray(list)) throw new HttpError(400, 'Components must be a list');
   if (list.length > MAX_COMPONENTS) throw new HttpError(400, `At most ${MAX_COMPONENTS} components`);
@@ -104,7 +104,7 @@ function parseComponents(list, { keepIds = [], lenient = false } = {}) {
       kind,
       name: cleanString(c.name, { max: 255, required: true, field: `${label} name` }),
       function: cleanString(c.function, { max: 255, field: `${label} function` }),
-      sequence: cleanSequence(c.sequence, kind, lenient),
+      sequence: cleanSequence(c.sequence, kind),
       uniprotId: uniprot,
       kda: cleanNumber(c.kda, { field: `${label} kDa`, max: 1000000000 }),
       copies: c.copies === undefined || c.copies === null || c.copies === '' ? 1 : cleanNumber(c.copies, { field: `${label} copies`, min: 1, max: 1000, integer: true })
@@ -128,33 +128,28 @@ function totals(components) {
 // People already on the declaration stay allowed even if they have since left or
 // changed position (keep), so an edit never fails because of them.
 // components: undefined when the body has none (the caller then leaves them alone).
-// lenient (imports from another module): unknown people and odd letters are dropped or kept, not refused.
-function parseSample(body, people, keep = { pi: [], user: [] }, { keepComponentIds = [], lenient = false } = {}) {
+function parseSample(body, people, keep = { pi: [], user: [] }, { keepComponentIds = [] } = {}) {
   if (!body || typeof body !== 'object') throw new HttpError(400, 'The body must be a JSON object');
   const kept = (ids) => (u) => ids.includes(Number(u.id));
-  const known = (ids) => (Array.isArray(ids) ? ids.filter((id) => people.usersById.has(Number(id))) : ids);
   const details = {};
   // A number (a pH, a quantity) from another module is kept as its text.
   for (const [key, max] of Object.entries(DETAIL_TEXT)) details[key] = cleanString(typeof body[key] === 'number' ? String(body[key]) : body[key], { max, field: key.replace(/_/g, ' ') });
   for (const key of DETAIL_FLAGS) details[key] = flag(body[key]);
   const otherHazard = details.hazard_biological || details.hazard_chemical || details.hazard_radiological;
-  if (details.hazard_none && otherHazard) {
-    if (!lenient) throw new HttpError(400, 'Non-hazardous cannot be combined with another hazard');
-    details.hazard_none = 0;
-  }
+  if (details.hazard_none && otherHazard) throw new HttpError(400, 'Non-hazardous cannot be combined with another hazard');
   const visibility = body.visibility === undefined || body.visibility === null || body.visibility === '' ? 'private' : body.visibility;
   if (!['private', 'public'].includes(visibility)) throw new HttpError(400, 'Visibility must be private or public');
   details.visibility = visibility;
   return {
-    projectId: body.project_id === null && lenient ? null : parseId(body.project_id, 'project'),
+    projectId: parseId(body.project_id, 'project'),
     sampleName: cleanString(body.sample_name, { max: 100, required: true, field: 'Sample name' }),
     sampleFunction: cleanString(body.function, { max: 255, field: 'Function' }),
     sourceOrganism: cleanString(body.source_organism, { max: 255, field: 'Source organism' }),
     expressionOrganism: cleanString(body.expression_organism, { max: 255, field: 'Expression organism' }),
-    piIds: idList(lenient ? known(body.pi_ids) : body.pi_ids, 'PIs', people, lenient ? null : (u) => (pickable(u) && isPi(u)) || kept(keep.pi)(u)),
-    userIds: idList(lenient ? known(body.user_ids) : body.user_ids, 'Users', people, lenient ? null : (u) => pickable(u) || kept(keep.user)(u)),
+    piIds: idList(body.pi_ids, 'PIs', people, (u) => (pickable(u) && isPi(u)) || kept(keep.pi)(u)),
+    userIds: idList(body.user_ids, 'Users', people, (u) => pickable(u) || kept(keep.user)(u)),
     details,
-    components: body.components === undefined ? undefined : parseComponents(body.components, { keepIds: keepComponentIds, lenient })
+    components: body.components === undefined ? undefined : parseComponents(body.components, { keepIds: keepComponentIds })
   };
 }
 
