@@ -45,8 +45,9 @@ function idList(value, field, people, check) {
 
 // The sample's own data and safety fields: body key -> column, and the longest text.
 const DETAIL_TEXT = {
-  buffer: 4000, ph: 32, quantity: 100, concentration: 100, leftover: 255, scientific_question: 4000,
-  symmetry: 32, construct_notes: 20000,
+  buffer: 4000, ph: 32, quantity: 100, quantity_unit: 32, concentration: 100, concentration_unit: 32, leftover: 255, leftover_notes: 4000,
+  scientific_question: 4000, tundra_expectation: 4000,
+  symmetry: 32, assembly_size_angstrom: 32, nomenclature_override: 255, construct_notes: 20000,
   immediate_source_organism: 255, sample_type: 64, holder: 128, hazard_group: 16,
   specific_hazards: 4000, containment_level: 16, control_measures: 4000
 };

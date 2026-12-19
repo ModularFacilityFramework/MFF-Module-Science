@@ -206,9 +206,15 @@ CREATE TABLE IF NOT EXISTS science_samples (
   quantity VARCHAR(100) NULL,
   concentration VARCHAR(100) NULL,
   leftover VARCHAR(255) NULL,
+  quantity_unit VARCHAR(32) NULL,
+  concentration_unit VARCHAR(32) NULL,
+  leftover_notes TEXT NULL,
+  tundra_expectation TEXT NULL,
   scientific_question TEXT NULL,
   -- Possible symmetry (for cryo-EM), e.g. C1, C2, D3, T, O, I; and notes on the construct.
   symmetry VARCHAR(32) NULL,
+  assembly_size_angstrom VARCHAR(32) NULL,
+  nomenclature_override VARCHAR(255) NULL,
   construct_notes TEXT NULL,
   -- Safety: what UAS's sample ERA asks.
   hazard_biological TINYINT(1) NOT NULL DEFAULT 0,

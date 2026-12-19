@@ -10,8 +10,9 @@ const SYMMETRIES = ['C1', 'C2', 'C3', 'C4', 'C5', 'C6', 'C7', 'C8', 'D2', 'D3', 
 const SAMPLE_TYPES = ['Solid', 'Liquid / solution', 'Suspension', 'Powder', 'Crystal', 'Gel', 'Other'];
 const HOLDERS = ['Cryo-EM grid', 'Capillary', 'Crystal loop', 'Crystallisation plate', 'Cuvette', 'Vial / tube', 'Other'];
 const HAZARD_GROUPS = ['1', '2', '3', '4'];
+const LEFTOVER = [['removed_by_user', 'Removed by the user'], ['stored_minus80', 'Stored at -80 C']];
 const CONTAINMENT = ['CL1', 'CL2', 'CL3', 'CL4'];
-const TEXT_KEYS = ['buffer', 'ph', 'quantity', 'concentration', 'leftover', 'scientific_question', 'symmetry', 'construct_notes', 'immediate_source_organism', 'sample_type', 'holder', 'hazard_group', 'specific_hazards', 'containment_level', 'control_measures'];
+const TEXT_KEYS = ['buffer', 'ph', 'quantity', 'quantity_unit', 'concentration', 'concentration_unit', 'leftover', 'leftover_notes', 'scientific_question', 'tundra_expectation', 'symmetry', 'assembly_size_angstrom', 'nomenclature_override', 'construct_notes', 'immediate_source_organism', 'sample_type', 'holder', 'hazard_group', 'specific_hazards', 'containment_level', 'control_measures'];
 const FLAG_KEYS = ['hazard_biological', 'hazard_chemical', 'hazard_radiological', 'hazard_none', 'schedule5', 'genetically_modified', 'human_cells'];
 
 let counter = 0;
@@ -218,6 +219,17 @@ function SampleForm({ coreApi, draft, setDraft, choices, fixedProject, onSave, o
       </select>
     </div>
   );
+  // Like pick, for values that differ from the words shown.
+  const choose = (key, label, options) => (
+    <div>
+      <label className="mff-label">{label} <coreApi.ui.HelpTip module="science" tab="science" tipKey={`samples.${key}`} /></label>
+      <select className="mff-input" value={draft[key]} disabled={readOnly} onChange={(e) => set(key, e.target.value)}>
+        <option value="">Not stated</option>
+        {draft[key] && !options.some(([v]) => v === draft[key]) && <option value={draft[key]}>{draft[key]}</option>}
+        {options.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+      </select>
+    </div>
+  );
   const flag = (key, label) => (
     <label className="mff-meta" style={{ display: 'block' }}>
       <input type="checkbox" checked={!!draft[key]} disabled={readOnly} onChange={(e) => set(key, e.target.checked)} /> {label}
@@ -309,7 +321,11 @@ function SampleForm({ coreApi, draft, setDraft, choices, fixedProject, onSave, o
 
       {section('Construct', (
         <>
-          {pick('symmetry', 'Possible symmetry (for cryo-EM)', SYMMETRIES, 'Not known')}
+          <div className="mff-form-grid">
+            {pick('symmetry', 'Possible symmetry (for cryo-EM)', SYMMETRIES, 'Not known')}
+            {field('assembly_size_angstrom', 'Assembly size (Angstrom)', 'samples.assembly_size_angstrom', 32)}
+            {field('nomenclature_override', 'Name of the assembly, if not worked out from the components', 'samples.nomenclature_override', 255)}
+          </div>
           {area('construct_notes', 'Notes about the construct', 4)}
         </>
       ))}
@@ -320,10 +336,14 @@ function SampleForm({ coreApi, draft, setDraft, choices, fixedProject, onSave, o
             {field('buffer', 'Buffer', 'samples.buffer', 4000)}
             {field('ph', 'pH', 'samples.ph', 32)}
             {field('quantity', 'Quantity', 'samples.quantity', 100)}
+            {field('quantity_unit', 'Quantity unit', 'samples.quantity_unit', 32)}
             {field('concentration', 'Concentration', 'samples.concentration', 100)}
-            {field('leftover', 'What happens to what is left', 'samples.leftover', 255)}
+            {field('concentration_unit', 'Concentration unit', 'samples.concentration_unit', 32)}
+            {choose('leftover', 'What happens to what is left', LEFTOVER)}
           </div>
+          {area('leftover_notes', 'Notes on what is left', 2)}
           {area('scientific_question', 'Scientific question', 3)}
+          {area('tundra_expectation', 'What is expected on the Tundra (cryo-EM)', 2)}
         </>
       ))}
 
