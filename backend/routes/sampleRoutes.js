@@ -3,7 +3,7 @@
 //   - for Science's own screens, under /samples (core's page access: Sample declarations, or Projects);
 //   - for other modules' backends, under /external/samples (coreApi.callModule; project
 //     access decides, as on the screens).
-//   GET    /samples?project_id=   the samples this user may see (of one project, or all), components included
+//   GET    /samples?project_id=&ids=1,2&light=1   the samples this user may see (of one project, or all; only those ids; light: no components)
 //   GET    /samples/choices       { projects, pis, users } for the form
 //   GET    /samples/:id           one sample
 //   POST   /samples               { project_id, sample_name, function, source_organism, expression_organism, pi_ids, user_ids,
@@ -33,8 +33,8 @@ const { DETAIL_COLUMNS, peopleOn, componentsOf, presentComponent, presentDetails
 const { findAlphaFold, startAbcfold, readAbcfold } = require('../services/models');
 const { PAGES, pageAuth } = require('../services/pages');
 
-const projectRef = (p) => (p ? { id: Number(p.id), number: p.number, title: p.title, is_personal: !!p.is_personal } : null);
 const projectLabel = (p) => (p ? (p.is_personal ? p.title : `${p.number} ${p.title}`) : '');
+const projectRef = (p) => (p ? { id: Number(p.id), number: p.number, title: p.title, is_personal: !!p.is_personal, label: projectLabel(p) } : null);
 const COLUMN_LIST = DETAIL_COLUMNS.join(', ');
 const COLUMN_MARKS = DETAIL_COLUMNS.map(() => '?').join(', ');
 const COLUMN_SET = DETAIL_COLUMNS.map((c) => `${c} = ?`).join(', ');
@@ -63,7 +63,8 @@ module.exports = function buildRouter(coreApi) {
     return new Map(list.map((p) => [Number(p.id), p]));
   }
 
-  function present(s, named, components, projects, people, user) {
+  // light: no components (and so no sequences); the totals are still there.
+  function present(s, named, components, projects, people, user, light = false) {
     const p = s.project_id === null ? null : projects.get(Number(s.project_id)) || null;
     const access = p ? p.access : 'none';
     const comps = components.map(presentComponent);
@@ -76,7 +77,7 @@ module.exports = function buildRouter(coreApi) {
       expression_organism: s.expression_organism,
       ...presentDetails(s),
       ...presentPeople(named, people),
-      components: comps,
+      ...(light ? { component_count: comps.length } : { components: comps }),
       ...totals(comps),
       created_by: Number(s.created_by),
       created_by_label: describeUser(people, s.created_by).label,
@@ -153,10 +154,17 @@ module.exports = function buildRouter(coreApi) {
       const projects = await readableProjects(conn, req.user, people);
       const only = req.query.project_id === undefined || req.query.project_id === '' ? null : parseId(req.query.project_id, 'project');
       if (only !== null && !projects.has(only)) throw new HttpError(404, 'Project not found');
-      const rows = await conn.query(
-        `SELECT * FROM science_samples ${only === null ? '' : 'WHERE project_id = ?'} ORDER BY created_at DESC, id DESC`,
-        only === null ? [] : [only]
-      );
+      const light = req.query.light === '1' || req.query.light === 'true';
+      let wanted = null;
+      if (req.query.ids !== undefined && req.query.ids !== '') {
+        wanted = String(req.query.ids).split(',').map((v) => parseId(v.trim(), 'ids'));
+        if (wanted.length > 500) throw new HttpError(400, 'ids: at most 500');
+      }
+      const where = [];
+      const params = [];
+      if (only !== null) { where.push('project_id = ?'); params.push(only); }
+      if (wanted) { where.push(`id IN (${wanted.map(() => '?').join(',')})`); params.push(...wanted); }
+      const rows = await conn.query(`SELECT * FROM science_samples ${where.length ? `WHERE ${where.join(' AND ')}` : ''} ORDER BY created_at DESC, id DESC`, params);
       const named = await peopleOn(conn, rows.map((r) => Number(r.id)));
       const comps = await componentsOf(conn, rows.map((r) => Number(r.id)));
       const me = Number(req.user.id);
@@ -165,7 +173,7 @@ module.exports = function buildRouter(coreApi) {
         const n = named.get(Number(s.id));
         const p = s.project_id === null ? null : projects.get(Number(s.project_id));
         if (!canSeeSample(s, p ? p.access : 'none', req.user, [...n.pi, ...n.user].includes(me))) continue;
-        out.push(present(s, n, comps.get(Number(s.id)), projects, people, req.user));
+        out.push(present(s, n, comps.get(Number(s.id)), projects, people, req.user, light));
       }
       res.json(out);
     }));
